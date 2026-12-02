@@ -1,1 +1,1 @@
-# D365FinOps-OnDocker
+# D365FinOps-DevOnDocker
