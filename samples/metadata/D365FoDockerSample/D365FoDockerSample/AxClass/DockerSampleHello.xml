@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DockerSampleHello</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Smoke test for a custom model compiled on the host and mounted into the container.
+/// Run it from the browser: https://<host>:<port>/?cmp=USMF&mi=SysClassRunner&cls=DockerSampleHello
+/// </summary>
+internal final class DockerSampleHello
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    public static void main(Args _args)
+    {
+        info(strFmt("@DockerSample:Hello", curExt(), DateTimeUtil::toStr(DateTimeUtil::utcNow())));
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "baseImage": "mcr.microsoft.com/windows/servercore:ltsc2025",
+  "items": [
+    {
+      "name": "vc_redist.x64.exe",
+      "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+      "verify": { "authenticodeSubject": "Microsoft Corporation", "productNameContains": "Visual C++" }
+    },
+    {
+      "name": "vc_redist.x86.exe",
+      "url": "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+      "verify": { "authenticodeSubject": "Microsoft Corporation", "productNameContains": "Visual C++" }
+    },
+    {
+      "name": "msodbcsql17.msi",
+      "url": "https://go.microsoft.com/fwlink/?linkid=2388792",
+      "verify": { "authenticodeSubject": "Microsoft Corporation", "msiProductName": "Microsoft ODBC Driver 17 for SQL Server", "msiVersionPrefix": "17." }
+    },
+    {
+      "name": "node-v22.24.0-win-x64.zip",
+      "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip",
+      "verify": { "sha256From": "https://nodejs.org/dist/v22.24.0/SHASUMS256.txt" }
+    }
+  ],
+  "npm": [
+    { "package": "azurite", "version": "3.33.0", "license": "MIT" }
+  ]
+}

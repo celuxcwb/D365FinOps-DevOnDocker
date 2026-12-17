@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<AxModelInfo xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+  <AppliedUpdates xmlns:d2p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+  <Customization>Allow</Customization>
+  <Description>Minimal public sample used by the tests and docs of D365FinOps-DevOnDocker.</Description>
+  <DisplayName>D365FoDockerSample</DisplayName>
+  <Id>896401001</Id>
+  <InternalsVisibleTo xmlns:d2p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays" />
+  <Layer>14</Layer>
+  <Locked>false</Locked>
+  <ModelModule>D365FoDockerSample</ModelModule>
+  <ModelReferences xmlns:d2p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays" i:nil="true" />
+  <ModuleReferences xmlns:d2p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays">
+    <d2p1:string>ApplicationPlatform</d2p1:string>
+    <d2p1:string>ApplicationFoundation</d2p1:string>
+  </ModuleReferences>
+  <Name>D365FoDockerSample</Name>
+  <Publisher>D365FinOps-DevOnDocker</Publisher>
+  <SolutionId>00000000-0000-0000-0000-000000000000</SolutionId>
+  <VersionBuild>0</VersionBuild>
+  <VersionMajor>0</VersionMajor>
+  <VersionMinor>1</VersionMinor>
+  <VersionRevision>0</VersionRevision>
+</AxModelInfo>

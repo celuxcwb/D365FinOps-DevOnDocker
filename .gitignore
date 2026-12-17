@@ -1,0 +1,25 @@
+# Never commit secrets, local settings or Microsoft binaries.
+config.json
+secrets/
+Secrets/
+*.pfx
+*.cer
+*.key
+*.bak
+*.bacpac
+*.mdf
+*.ldf
+*.dll
+*.exe
+*.pdb
+*.netmodule
+*.nupkg
+*.zip
+# Local outputs
+*.log
+status.json
+history.jsonl
+downloads/
+context/
+_tests/
+private-denylist.txt

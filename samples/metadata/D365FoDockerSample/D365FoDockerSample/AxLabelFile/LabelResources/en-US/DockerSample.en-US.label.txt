@@ -1,0 +1,2 @@
+﻿Hello=Hello from D365FO on Docker. Company %1, server time %2 (UTC).
+ ;Message shown by the DockerSampleHello class.

@@ -1,0 +1,162 @@
+﻿[
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Commerce.Payments.Connector.Adyen.Localization.dll",
+        "Source":  "Microsoft.Dynamics.Commerce.Payments.Connector.Adyen.Localization.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Commerce.Payments.Connector.Utilities.PaymentProcessor.dll",
+        "Source":  "Microsoft.Dynamics.Commerce.Payments.Connector.Utilities.PaymentProcessor.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Commerce.Runtime.Entities.dll",
+        "Source":  "Microsoft.Dynamics.Commerce.Runtime.Entities.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.Diagnostics.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Diagnostics.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.Diagnostics.Etw.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Diagnostics.Etw.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.Diagnostics.ILogger.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Diagnostics.ILogger.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.PaymentProcessor.Common.dll",
+        "Source":  "Microsoft.Dynamics.Retail.PaymentProcessor.Common.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.PaymentSDK.dll",
+        "Source":  "Microsoft.Dynamics.Retail.PaymentSDK.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.PaymentSDK.Extensions.dll",
+        "Source":  "Microsoft.Dynamics.Retail.PaymentSDK.Extensions.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.PaymentSDK.Portable.dll",
+        "Source":  "Microsoft.Dynamics.Retail.PaymentSDK.Portable.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.Resources.Strings.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Resources.Strings.dll"
+    },
+    {
+        "Target":  "bin\\Microsoft.Dynamics.Retail.SDKManager.Portable.dll",
+        "Source":  "Microsoft.Dynamics.Retail.SDKManager.Portable.dll"
+    },
+    {
+        "Target":  "bin\\SequenceViewerEngine.dll",
+        "Source":  "SequenceViewerEngine.dll"
+    },
+    {
+        "Target":  "bin\\System.Composition.AttributedModel.dll",
+        "Source":  "System.Composition.AttributedModel.dll"
+    },
+    {
+        "Target":  "bin\\System.Composition.Convention.dll",
+        "Source":  "System.Composition.Convention.dll"
+    },
+    {
+        "Target":  "bin\\System.Composition.Hosting.dll",
+        "Source":  "System.Composition.Hosting.dll"
+    },
+    {
+        "Target":  "bin\\System.Composition.Runtime.dll",
+        "Source":  "System.Composition.Runtime.dll"
+    },
+    {
+        "Target":  "bin\\System.Composition.TypedParts.dll",
+        "Source":  "System.Composition.TypedParts.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.ApplicationSuite.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.ApplicationSuite.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.ApplicationSuite.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.ApplicationSuite.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.BudgetControl.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.BudgetControl.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.BudgetControl.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.BudgetControl.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.CashManagement.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.CashManagement.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.CashManagement.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.CashManagement.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Currency.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.Currency.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Currency.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.Currency.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Dimensions.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.Dimensions.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Dimensions.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.Dimensions.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.HR.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.HR.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.HR.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.HR.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.PersonnelManagement.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.PersonnelManagement.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.PersonnelManagement.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.PersonnelManagement.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll",
+        "Source":  "Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.SourceDocumentation.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.SourceDocumentation.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.SourceDocumentation.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.SourceDocumentation.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Subledger.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.Subledger.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Subledger.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.Subledger.TraceEventSource.man"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Tax.TraceEventSource.dll",
+        "Source":  "Microsoft.Dynamics.Tax.TraceEventSource.dll"
+    },
+    {
+        "Target":  "bin\\Monitoring\\Microsoft.Dynamics.Tax.TraceEventSource.man",
+        "Source":  "Microsoft.Dynamics.Tax.TraceEventSource.man"
+    }
+]
