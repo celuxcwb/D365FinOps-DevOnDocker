@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$BootstrapDirectory,
     [Parameter(Mandatory)][string]$SecretsDirectory,
@@ -25,7 +25,9 @@ param(
     # build a link farm in the container layer (shared version cache + custom packages).
     [switch]$LinkFarm,
     # Folder with compiled custom packages, mounted read-write at C:\AOSService\LocalModelPackages.
-    [string]$ModelsDirectory
+    [string]$ModelsDirectory,
+    # Batch service at creation. Disabled: lighter and faster developer instance; batch jobs do not run.
+    [ValidateSet('Enabled', 'Disabled')][string]$Batch = 'Enabled'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -150,7 +152,9 @@ $instance = [IO.Path]::GetFullPath($InstanceDirectory)
 if (-not (Test-Path -LiteralPath $instance)) { New-Item -ItemType Directory -Path $instance -Force | Out-Null }
 $logs = Join-Path $instance 'logs'
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
-$storageVolume = $Name + '-storage'
+# Azurite data stays in the container layer (C:\D365Storage, created by the initializer). On any mounted folder, named
+# volume or bind mount, its first metadata save on a new container fails with ENOENT (rename of <db>.json~), so the
+# instance never starts; in the layer it never failed. The data survives stop/start/restart, not a container replacement.
 $scriptRoot = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 $initializer = Join-Path $scriptRoot 'Initialize-AosRuntime.ps1'
 if (-not (Test-Path -LiteralPath $initializer)) { throw "Initializer is missing: $initializer" }
@@ -183,10 +187,10 @@ $arguments += @(
     '--mount',"type=bind,source=$webRoot,target=C:\AOSService\WebRoot",
     '--mount',"type=bind,source=$secrets,target=C:\D365Secrets,readonly",
     '--mount',"type=bind,source=$logs,target=C:\D365Logs",
-    '--mount',"type=volume,source=$storageVolume,target=C:\D365Storage",
     '--mount',"type=bind,source=$scriptRoot,target=C:\D365BootstrapScripts,readonly",
     '--env',"D365_AOS_HOSTNAME=$Hostname",
-    '--env',"D365_AOS_HTTPS_PORT=$HttpsPort"
+    '--env',"D365_AOS_HTTPS_PORT=$HttpsPort",
+    '--env',"D365_BATCH=$Batch"
 )
 if ($LinkFarm) {
     $arguments += @('--mount',"type=bind,source=$packages,target=C:\D365Source\PackagesLocalDirectory,readonly",
@@ -220,9 +224,10 @@ $arguments += @(
     bootstrap = $bootstrap
     packages = $packages
     linkFarm = [bool]$LinkFarm
+    batchAtCreation = $Batch
     models = $(if ($ModelsDirectory) { $models } else { $null })
     database = $sql.Database
-    storageVolume = $storageVolume
+    storage = 'container layer (C:\D365Storage)'
     initializerSha256 = (Get-FileHash -LiteralPath $initializer -Algorithm SHA256).Hash
     createdUtc = [DateTime]::UtcNow.ToString('o')
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $instance 'deployment.json') -Encoding UTF8

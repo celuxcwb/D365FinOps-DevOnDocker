@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $mountedWebRoot = 'C:\D365Source\WebRoot'
@@ -139,12 +139,23 @@ if ($env:D365_AZURITE_SCRIPT) {
     $azuriteFile = $env:D365_AZURITE_EXE
     $azuriteArguments = @($env:D365_AZURITE_SCRIPT) + @($azuriteArguments | Where-Object { $_ -ne '--disableTelemetry' })
 }
-# Azurite saves its metadata by writing <db>.json~ and renaming it. On a fresh volume the first rename can lose a
-# race with a scanner or with its own autosave (ENOENT/EPERM) and the process exits: retry a few times.
+# Azurite saves its metadata by writing <db>.json~ and renaming it to <db>.json. On a mounted folder (named volume or
+# bind mount) that save fails with ENOENT on a new container and Azurite exits; in the container layer it never
+# failed (tested 2026-12-17). So C:\D365Storage is a plain folder of the container layer: it survives stop, start and
+# restart, and is lost only when the container is replaced. Older containers that mount a volume there still work.
+# Connecting before all three services log "successfully listening" can also start a second save mid-rename: wait
+# for those lines first. Retry anyway, keeping any .json~ left behind.
+if ($env:D365_AZURITE_IN_MEMORY -ne 'true') { New-Item -ItemType Directory -Path 'C:\D365Storage' -Force | Out-Null }
 $storageReady = $false
 for ($attempt = 1; $attempt -le 3 -and -not $storageReady; $attempt++) {
     $azuriteProcess = Start-Process -FilePath $azuriteFile -ArgumentList $azuriteArguments -WorkingDirectory 'C:\D365Storage' -PassThru -WindowStyle Hidden -RedirectStandardOutput $azuriteStdout -RedirectStandardError $azuriteStderr
-    $azuriteDeadline = (Get-Date).AddSeconds(45)
+    # Under memory pressure Node can take well over a minute to open the three ports.
+    $azuriteDeadline = (Get-Date).AddSeconds(120)
+    do {
+        Start-Sleep -Seconds 1
+        $azuriteOutput = [string](Get-Content -LiteralPath $azuriteStdout -Raw -ErrorAction SilentlyContinue)
+        $listening = ([regex]::Matches($azuriteOutput, 'successfully listening')).Count
+    } until ($azuriteProcess.HasExited -or $listening -ge 3 -or (Get-Date) -ge $azuriteDeadline)
     do {
         if ($azuriteProcess.HasExited) { break }
         $storageReady =
@@ -155,11 +166,12 @@ for ($attempt = 1; $attempt -le 3 -and -not $storageReady; $attempt++) {
     } until ($storageReady -or (Get-Date) -ge $azuriteDeadline)
     if ($storageReady -and $azuriteProcess.HasExited) { $storageReady = $false }
     if (-not $storageReady) {
-        $details = if (Test-Path -LiteralPath $azuriteStderr) { (Get-Content -LiteralPath $azuriteStderr -Raw -ErrorAction SilentlyContinue).Trim() } else { '' }
+        # An empty stderr reads as $null: cast before trimming, or the retry itself fails.
+        $details = if (Test-Path -LiteralPath $azuriteStderr) { ([string](Get-Content -LiteralPath $azuriteStderr -Raw -ErrorAction SilentlyContinue)).Trim() } else { '' }
+        if (-not $details) { $details = if ($azuriteProcess.HasExited) { "exited with code $($azuriteProcess.ExitCode)" } else { 'ports not open in time' } }
         if (-not $azuriteProcess.HasExited) { Stop-Process -Id $azuriteProcess.Id -Force -ErrorAction SilentlyContinue }
         if ($attempt -ge 3) { throw "Azurite did not start after $attempt attempts (exit code $($azuriteProcess.ExitCode)). $details" }
         Write-Host "Azurite attempt $attempt failed ($details); retrying."
-        Get-ChildItem 'C:\D365Storage' -Filter '*.json~' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 3
     }
 }
@@ -583,29 +595,48 @@ Start-Service WAS
 Start-Service W3SVC
 
 $batchExe = Join-Path $webRoot 'bin\Batch.exe'
+# Batch can be turned off for a faster, lighter developer instance (D365_BATCH=Disabled at creation, or
+# tools\Set-D365FoBatch.ps1 later). The service's startup type is the switch: it lives in the container layer, so
+# it survives docker restart, and every start below (and the VS extension's sc start) leaves a Disabled service alone.
 if (-not (Get-Service -Name DynamicsAxBatch -ErrorAction SilentlyContinue)) {
     $binaryPath = "`"$batchExe`" -service `"$configPath`""
+    $batchStartup = if ($env:D365_BATCH -eq 'Disabled') { 'Disabled' } else { 'Manual' }
     New-Service -Name DynamicsAxBatch `
         -BinaryPathName $binaryPath `
         -DisplayName 'Microsoft Dynamics 365 Unified Operations: Batch Management Service' `
-        -StartupType Manual | Out-Null
+        -StartupType $batchStartup | Out-Null
 }
 
-try {
-    Start-Service -Name DynamicsAxBatch -ErrorAction Stop
-} catch {
-    Write-Warning "Batch did not start yet: $($_.Exception.Message)"
+if ((Get-Service -Name DynamicsAxBatch).StartType -eq 'Disabled') {
+    Write-Host 'Batch is disabled for this instance (tools\Set-D365FoBatch.ps1 -State Enabled turns it on).'
+} else {
+    try {
+        Start-Service -Name DynamicsAxBatch -ErrorAction Stop
+    } catch {
+        Write-Warning "Batch did not start yet: $($_.Exception.Message)"
+    }
 }
 
 Write-Host 'D365FO container initialization completed.'
 Write-Host "IIS site: $siteName on port 80"
 Write-Host "Batch status: $((Get-Service DynamicsAxBatch).Status)"
 
+# Batch stops by itself when the database schema is behind the binaries (a new instance before its sync: "Invalid
+# column name"). It is not part of the health check, so restart it here, at most every 5 minutes, unless it was
+# turned off on purpose (startup type Disabled).
+$lastBatchStart = Get-Date
 while ($true) {
     if ($azuriteProcess.HasExited) {
         throw "Azurite exited unexpectedly with code $($azuriteProcess.ExitCode)."
     }
     $siteState = (& $appCmd list site $siteName /text:state 2>$null)
+    $batchService = Get-Service DynamicsAxBatch -ErrorAction SilentlyContinue
+    if ($batchService -and $batchService.StartType -ne 'Disabled' -and $batchService.Status -eq 'Stopped' -and
+        ((Get-Date) - $lastBatchStart).TotalMinutes -ge 5) {
+        Write-Host "$(Get-Date -Format o) Batch is stopped; starting it again."
+        & sc.exe start DynamicsAxBatch | Out-Null
+        $lastBatchStart = Get-Date
+    }
     $batchState = (Get-Service DynamicsAxBatch -ErrorAction SilentlyContinue).Status
     Write-Host "$(Get-Date -Format o) Azurite=Running IIS=$siteState Batch=$batchState"
     Start-Sleep -Seconds 30

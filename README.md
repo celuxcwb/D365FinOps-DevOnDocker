@@ -10,6 +10,7 @@ runtime is downloaded or linked on your machine, from your own entitlements.
 
 Windows 11 Pro/Enterprise 24H2 or later, Docker (Windows containers), SQL Server Developer, Azure CLI and the UDE
 packages. Check and install them with two scripts; details in [docs/prerequisites.md](docs/prerequisites.md).
+When a run fails, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ```powershell
 .\Test-D365FoPrerequisites.ps1                                   # what is missing (changes nothing)
@@ -32,7 +33,7 @@ per build or platform. The script prints each step with its number and duration,
 | 3. Version cache | Official application package located in the LCS Shared Asset Library; only the needed entries are read by HTTP Range (~4 %), the release WebRoot is assembled and the UDE packages are hard-linked |
 | 4. Database | Isolated `D365Exp_*` copy of `-SourceDatabase`, or by default of Microsoft's official empty database from LCS (downloaded once, ~210 MB, kept as a template) |
 | 5. Secrets | Host-level SQL login, AOS certificates and TLS certificate per hostname, created once and reused |
-| 6. Custom models | Compiled with the build's own `xppc`, from a copy of the UDE model store folder; their web resources (`AxResource`) are published into the WebRoot at container start |
+| 6. Custom models | Compiled with the build's own `xppc`, from a copy of the UDE model store folder (or `-ModelSourceRoot`); their web resources (`AxResource`) are published into the WebRoot at container start. Source layout, order and logs: [docs/custom-models.md](docs/custom-models.md) |
 | 7. Instance | Per-instance WebRoot (hard links + private `*.config`) and `bootstrap-manifest.json` |
 | 8. Container | Process-isolated AOS; the version's packages are mounted read-only and shared, custom packages are linked in |
 | 9. Database sync | Automatic when the database platform differs from the target or custom models were added (`-Sync Auto/Always/Never`) |
@@ -40,7 +41,19 @@ per build or platform. The script prints each step with its number and duration,
 
 Useful options: `-Version 10.0.NNNN.NN` (another installed UDE build), `-ReplaceContainer` (recreate the container,
 e.g. to change `-Hostname`/`-HttpsPort`; no data lives in it), `-SecretsRoot`/`-SqlLogin` (separate certificates
-and SQL login), `-Sync Never`.
+and SQL login), `-Sync Never`, `-Batch Disabled` (lighter and faster, no batch jobs: [docs/performance.md](docs/performance.md)).
+
+## Documentation
+
+| Page | What it covers |
+|---|---|
+| [docs/prerequisites.md](docs/prerequisites.md) | Host requirements from a standard Windows 11, and the installer |
+| [docs/ude-setup.md](docs/ude-setup.md) | Connecting Visual Studio to a UDE environment, downloading its assets, what the helper downloads |
+| [docs/entra-app-registration.md](docs/entra-app-registration.md) | Entra app registration, redirect URIs per instance, `config.json` |
+| [docs/custom-models.md](docs/custom-models.md) | Compiling and mounting your own X++ modules |
+| [docs/debugging.md](docs/debugging.md) | Attaching Visual Studio on the host to the AOS or Batch in an instance |
+| [docs/performance.md](docs/performance.md) | Batch on/off, SQL Server memory, running fewer instances |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Failures seen so far, their causes and fixes |
 
 ## Browser access (once per hostname, by you)
 
@@ -53,7 +66,9 @@ Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 d365finance.ondocke
 .\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local
 ```
 
-The Entra app registration needs `https://<hostname>:<port>/` and `https://<hostname>:<port>/oauth` as web redirect URIs.
+The Entra app registration needs `https://<hostname>:<port>/` and `https://<hostname>:<port>/oauth` as web redirect URIs,
+for every instance port. How to create it, the settings it needs and how to add the URIs of a new instance:
+[docs/entra-app-registration.md](docs/entra-app-registration.md).
 
 ## Sample model and tests
 
@@ -108,7 +123,8 @@ Tokens and download URLs are never written.
   "dataverseUrl": "https://<your-ude-org>.crm.dynamics.com",
   "aadTenantId": "<tenant domain>", "aadTenantGuid": "<tenant id>",
   "aadApplicationId": "<app registration id>", "adminPrincipal": "<your UPN>",
-  "hostname": "d365finance.ondocker.local", "httpsPort": 18443
+  "hostname": "d365finance.ondocker.local", "httpsPort": 18443,
+  "batch": "Enabled"
 }
 ```
 
@@ -119,6 +135,7 @@ Tokens and download URLs are never written.
 - `tools/Update-D365FoCache.ps1`, `tools/Resolve-D365FoVersion.ps1` — usable on their own.
 - `tools/Import-D365FoDatabase.ps1` — downloads and restores the official empty (or demo) database as a template.
 - `tools/Set-D365FoBanner.ps1` — sets the dashboard banner of a legal entity in a `D365Exp_*` database.
+- `tools/Set-D365FoBatch.ps1` — turns the Batch service of a running instance on or off.
 - `Test-D365FoPrerequisites.ps1`, `Install-D365FoPrerequisites.ps1` — host checks and setup ([docs/prerequisites.md](docs/prerequisites.md)).
 
 ## Not yet covered

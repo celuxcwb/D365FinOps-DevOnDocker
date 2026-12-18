@@ -2,8 +2,11 @@
 param()
 $ErrorActionPreference = 'Stop'
 try {
-    foreach ($name in 'WAS','W3SVC','DynamicsAxBatch') {
-        if ((Get-Service -Name $name).Status -ne 'Running') { throw "Service unavailable: $name" }
+    # Batch is not part of health: on a new instance it stops until the sync updates the schema ("Invalid column
+    # name"), and the sync only runs once the container is healthy. The runtime restarts it (Initialize-AosRuntime).
+    foreach ($name in 'WAS','W3SVC') {
+        $svc = Get-Service -Name $name
+        if ($svc.Status -ne 'Running') { throw "Service unavailable: $name" }
     }
     foreach ($port in 10000,10001,10002) {
         $tcp = New-Object Net.Sockets.TcpClient

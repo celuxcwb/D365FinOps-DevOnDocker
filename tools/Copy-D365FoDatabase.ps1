@@ -37,6 +37,10 @@ try {
         if ($type -eq '1') { "MOVE N'$name' TO N'$logDir\${Target}_$name.ldf'" } else { "MOVE N'$name' TO N'$dataDir\${Target}_$name.mdf'" }
     }
     Invoke-Sql "RESTORE DATABASE [$Target] FROM DISK=N'$bak' WITH $($moves -join ', '), CHECKSUM" | Out-Null
+    # D365 databases (AxDB, the LCS bootstrap DB) come with AUTO_CLOSE ON. A copy used by an AOS must stay open:
+    # with AUTO_CLOSE the long sync closes and reopens it, and a reopen under host memory pressure leaves it
+    # RECOVERY_PENDING (seen on 2026-12-17: error 945 mid-sync).
+    Invoke-Sql "ALTER DATABASE [$Target] SET AUTO_CLOSE OFF WITH NO_WAIT" | Out-Null
 } finally {
     & sqlcmd -S $SqlServer -E -b -Q "EXEC master.sys.xp_delete_files N'$bak'" 2>$null | Out-Null
     if (Test-Path -LiteralPath $bak -ErrorAction SilentlyContinue) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }

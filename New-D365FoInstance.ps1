@@ -29,7 +29,10 @@ param(
     # Dashboard banner (PNG/JPEG) set on new databases. Default: banner in config.json, else <root>\branding\banner.png,
     # else assets\banner.png of this repository. -NoBanner keeps the standard Microsoft banner.
     [string]$Banner,
-    [switch]$NoBanner
+    [switch]$NoBanner,
+    # Batch service. Disabled: about 1.5 GB less memory and faster AOS restarts; batch jobs do not run.
+    # Can be changed later without recreating: tools\Set-D365FoBatch.ps1. Default: batch in config.json, else Enabled.
+    [ValidateSet('Enabled', 'Disabled')][string]$Batch
 )
 # One command from nothing to a running D365FO container for any application build:
 #   resolve versions -> per-version cache (partial official download, delta between builds) -> database copy
@@ -45,6 +48,7 @@ $root = Get-D365Root
 $config = Get-D365Config
 if (-not $Hostname) { $Hostname = $config.hostname }
 if (-not $HttpsPort) { $HttpsPort = [int]$config.httpsPort }
+if (-not $Batch) { $Batch = if ($config.batch -in 'Enabled', 'Disabled') { $config.batch } else { 'Enabled' } }
 if (-not $Image) { $Image = $config.image }
 if (-not $SecretsRoot) { $SecretsRoot = Join-Path $root 'Secrets' }
 if (-not $SqlLogin) { $SqlLogin = $config.sqlLogin }
@@ -57,7 +61,7 @@ try {
     # ---------------------------------------------------------------- 1
     Write-D365Step 'Preflight: Docker, Azure CLI, SQL Server, base image'
     # Same checks as Test-D365FoPrerequisites.ps1 (the port is checked after step 2, where -ReplaceContainer is known).
-    $pre = & (Join-Path $PSScriptRoot 'Test-D365FoPrerequisites.ps1') -Hostname $Hostname -SourceDatabase $SourceDatabase -PassThru |
+    $pre = & (Join-Path $PSScriptRoot 'Test-D365FoPrerequisites.ps1') -Hostname $Hostname -HttpsPort $HttpsPort -SourceDatabase $SourceDatabase -PassThru |
         Where-Object { $_.Area -ne 'Network' }
     $failed = @($pre | Where-Object Status -eq 'Fail')
     if ($failed) { throw ('Prerequisites missing: ' + (($failed | ForEach-Object { "$($_.Item) ($($_.Detail)): $($_.Fix)" }) -join ' | ') + ' Run .\Test-D365FoPrerequisites.ps1 for the full report.') }
@@ -90,13 +94,16 @@ try {
     $existing = (& docker ps -a --filter "name=^/$container$" --format '{{.ID}}')
     # Fail fast, before the long steps; step 8 does the actual replacement.
     if ($existing -and -not $ReplaceContainer) { throw "Container $container already exists. Pass -ReplaceContainer to recreate it (no data is lost), or choose another -Name." }
+    # The container being replaced already publishes this port: Docker's NAT then holds a one-port exclusion
+    # (start = end = port) and a listener on it. Both are ours and go away when step 8 removes the container.
+    $ownPort = $existing -and $ReplaceContainer -and ((& docker port $container 2>$null) -match ":$HttpsPort$")
     foreach ($line in (& netsh.exe int ipv4 show excludedportrange protocol=tcp)) {
         if ($line -match '^\s*(\d+)\s+(\d+)' -and $HttpsPort -ge [int]$Matches[1] -and $HttpsPort -le [int]$Matches[2]) {
+            if ($ownPort -and [int]$Matches[1] -eq $HttpsPort -and [int]$Matches[2] -eq $HttpsPort) { continue }
             throw "Port $HttpsPort is reserved by Windows ($($Matches[1])-$($Matches[2])). Choose another -HttpsPort."
         }
     }
     $listener = Get-NetTCPConnection -LocalPort $HttpsPort -State Listen -ErrorAction SilentlyContinue
-    $ownPort = $existing -and $ReplaceContainer -and ((& docker port $container 2>$null) -match ":$HttpsPort$")
     if ($listener -and -not $ownPort) { throw "Port $HttpsPort is already in use on this machine. Choose another -HttpsPort." }
 
     # ---------------------------------------------------------------- 3
@@ -190,19 +197,30 @@ try {
     $start = & (Join-Path $runtime 'Start-DeployablePackageAos.ps1') -BootstrapDirectory $inst -SecretsDirectory (Join-Path $inst 'secrets') `
         -Image $Image -Name $container -Hostname $Hostname -HttpsPort $HttpsPort -InstanceDirectory (Join-Path $inst 'instance') `
         -AadTenantId $config.aadTenantId -AadTenantGuid $config.aadTenantGuid -AadApplicationId $config.aadApplicationId `
-        -AdminPrincipal $config.adminPrincipal -PackagesDirectory $cache.Packages -LinkFarm -ModelsDirectory $models -HealthTimeoutSeconds 1800 -DockerHost $env:DOCKER_HOST 6>&1 |
+        -AdminPrincipal $config.adminPrincipal -PackagesDirectory $cache.Packages -LinkFarm -ModelsDirectory $models -HealthTimeoutSeconds 1800 -DockerHost $env:DOCKER_HOST -Batch $Batch 6>&1 |
         ForEach-Object { if ($_ -is [Management.Automation.InformationRecord]) { Write-D365Info ($_.ToString() -replace '^\S+\s+', '') } else { $_ } }
     Complete-D365Step "healthy at $($start.Url)"
 
     # ---------------------------------------------------------------- 9
     Write-D365Step 'Database synchronization'
-    $needSync = switch ($Sync) { 'Always' { $true } 'Never' { $false } default { $dbPlatform -ne $v.Platform -or $built.Count -gt 0 } }
+    $syncLogDir = Join-Path $inst 'instance\logs\DbSync'
+    # SchemaVersion is updated early in a sync, so the platform alone does not prove a finished sync: a sync that
+    # stopped midway (lost connection, reboot) leaves the new platform behind. Its last log tells.
+    $lastSyncLog = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $lastSyncFailed = $lastSyncLog -and -not (Select-String -LiteralPath $lastSyncLog.FullName -Pattern 'Success: yes' -Quiet)
+    $needSync = switch ($Sync) { 'Always' { $true } 'Never' { $false } default { $dbPlatform -ne $v.Platform -or $built.Count -gt 0 -or $lastSyncFailed } }
+    if ($needSync -and $lastSyncFailed -and $Sync -ne 'Always') { Write-D365Info "The last sync did not finish ($($lastSyncLog.Name)): running it again." }
     if ($needSync) {
+        # A full sync needs SQL Server to keep several GB of buffer pool. With little free RAM Windows trims it and the
+        # sync fails after an hour with SQL error 802 (seen 2026-12-18 with three AOS containers and VS running).
+        $freeGb = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+        if ($freeGb -lt 6) {
+            Write-D365Info "warning: only $freeGb GB of RAM free. A full sync may fail with SQL error 802; stop other instances (docker stop d365fo-<name>) or close programs. See docs\troubleshooting.md."
+        }
         if ($dbPlatform -and [version]$dbPlatform -lt [version]$v.Platform -and ([version]$dbPlatform).Build -ne ([version]$v.Platform).Build) {
             Write-D365Info "Database platform $dbPlatform is older than $($v.Platform): schema sync only; release-update data scripts are not run yet."
         }
         $job = Start-Job -ScriptBlock { param($c) & docker exec $c powershell -NoProfile -ExecutionPolicy Bypass -File C:\D365BootstrapScripts\Invoke-SyncEngineInsideContainer.ps1 2>&1 } -ArgumentList $container
-        $syncLogDir = Join-Path $inst 'instance\logs\DbSync'
         $lastStep = ''
         while ($job.State -eq 'Running') {
             Start-Sleep -Seconds 30

@@ -94,6 +94,7 @@ try {
     }
     if (@($moves).Count -lt 2) { throw "Unexpected file list in $($meta.file)." }
     Invoke-Sql "RESTORE DATABASE [$Database] FROM DISK=N'$bak' WITH $($moves -join ', '), RECOVERY" | Out-Null
+    Invoke-Sql "ALTER DATABASE [$Database] SET AUTO_CLOSE OFF WITH NO_WAIT" | Out-Null
 } catch {
     throw
 }

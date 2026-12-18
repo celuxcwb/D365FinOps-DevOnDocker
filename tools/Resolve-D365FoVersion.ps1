@@ -13,8 +13,13 @@ $ErrorActionPreference = 'Stop'
 
 $xppConfig = $null
 if (-not $Version) {
-    $xppConfig = Get-ChildItem -LiteralPath (Join-Path $UdeRoot 'XPPConfig') -Filter '*.json' -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    # The configuration Visual Studio uses (Configure Metadata > current), set by the D365 tools; else the newest file.
+    $current = (Get-ItemProperty 'HKCU:\Software\Microsoft\Dynamics\AX7\Development\Configurations' -ErrorAction SilentlyContinue).CurrentMetadataConfig
+    if ($current -and -not [IO.Path]::IsPathRooted($current)) { $current = Join-Path (Join-Path $UdeRoot 'XPPConfig') $current }
+    $xppConfig = if ($current -and (Test-Path -LiteralPath $current)) { Get-Item -LiteralPath $current } else {
+        Get-ChildItem -LiteralPath (Join-Path $UdeRoot 'XPPConfig') -Filter '*.json' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    }
     if (-not $xppConfig) { throw "No UDE X++ configuration found in $UdeRoot\XPPConfig. Pass -Version." }
     $cfg = Get-Content -LiteralPath $xppConfig.FullName -Raw | ConvertFrom-Json
     if ($cfg.FrameworkDirectory -notmatch '\\(10\.0\.\d+\.\d+)\\PackagesLocalDirectory\\?$') {

@@ -42,7 +42,7 @@ function Get-D365Config {
         aadTenantId = $null; aadTenantGuid = $null; aadApplicationId = $null; adminPrincipal = $null
         image = 'd365fo-base:ltsc2025-26100.33828-r2'
         hostname = 'd365finance.ondocker.local'; httpsPort = 18443
-        sqlLogin = 'd365docker'
+        sqlLogin = 'd365docker'; batch = 'Enabled'
         moduleExclusion = '^ATL|Tests?$|^DemoData|FormAdaptor$|^FleetManagement|^CommunityDrivenEngineering'
     }
     foreach ($k in $defaults.Keys) {

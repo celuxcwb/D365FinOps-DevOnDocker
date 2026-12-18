@@ -135,6 +135,17 @@ if (-not $sqlcmd) {
         else { Add-Check 'SQL Server' 'sysadmin' 'Fail' 'current user is not sysadmin' 'The helper creates a SQL login and copies databases: add your Windows account to the sysadmin role.' }
         if ($p[2] -eq '0') { Add-Check 'SQL Server' 'Mixed-mode authentication' 'Pass' 'SQL logins allowed' }
         else { Add-Check 'SQL Server' 'Mixed-mode authentication' 'Fail' 'Windows authentication only' 'Containers sign in with a SQL login: enable SQL Server and Windows Authentication mode and restart the service (Install-D365FoPrerequisites.ps1 does this).' }
+        # Unlimited SQL memory competes with the AOS containers (process isolation shares host RAM). Under pressure
+        # SQL fails buffer allocations and a database being reopened can end RECOVERY_PENDING mid-sync (2026-12-17).
+        $maxMem = @(Get-Sql "SELECT CAST(value_in_use AS nvarchar(16)) FROM sys.configurations WHERE name = N'max server memory (MB)'")
+        if ($maxMem) {
+            $maxMb = [long]$maxMem[0]
+            $capMb = [math]::Max(4096, [math]::Min(12288, [int]($memGb * 1024 / 4)))
+            if ($maxMb -ge 2147483647 -or $maxMb -gt $memGb * 1024 * 0.6) {
+                $current = if ($maxMb -ge 2147483647) { 'unlimited' } else { "$maxMb MB" }
+                Add-Check 'SQL Server' 'Max server memory' 'Warn' $current "Cap SQL Server memory so the AOS containers keep RAM: EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)',$capMb; RECONFIGURE;"
+            } else { Add-Check 'SQL Server' 'Max server memory' 'Pass' "$maxMb MB" }
+        }
         $tcp = Get-NetTCPConnection -LocalPort 1433 -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -notin '127.0.0.1', '::1' }
         if ($tcp) { Add-Check 'SQL Server' 'TCP 1433' 'Pass' "listening on $((@($tcp.LocalAddress) | Select-Object -Unique) -join ', ')" }
         else { Add-Check 'SQL Server' 'TCP 1433' 'Fail' 'not listening on a non-loopback address' 'Containers reach SQL through the host IP: enable TCP/IP on port 1433 and restart the service (Install-D365FoPrerequisites.ps1 does this).' }
@@ -201,6 +212,21 @@ if (Test-Path $cer) {
     if (Test-Path "Cert:\CurrentUser\Root\$tp") { Add-Check 'Network' 'TLS trust' 'Pass' "certificate $($tp.Substring(0, 8)) trusted" }
     else { Add-Check 'Network' 'TLS trust' 'Warn' "certificate $($tp.Substring(0, 8)) not trusted" "tools\Register-D365FoTls.ps1 -Hostname $Hostname (confirm the Windows prompt)." }
 } else { Add-Check 'Network' 'TLS trust' 'Info' 'no certificate yet' 'Created by the first New-D365FoInstance; then run tools\Register-D365FoTls.ps1.' }
+
+# Entra sign-in: every instance URL (hostname + port) must be a Web redirect URI of the app registration, or the
+# sign-in ends with AADSTS50011. Read-only; skipped when az is not signed in or the app cannot be read.
+if ($config.aadApplicationId -and $acct -and $acct.ExitCode -eq 0) {
+    $ru = Invoke-D365Native az @('ad', 'app', 'show', '--id', $config.aadApplicationId, '--query', 'web.redirectUris', '-o', 'json')
+    $uris = if ($ru.ExitCode -eq 0) { try { @((($ru.Output -join "`n") | ConvertFrom-Json)) } catch { $null } } else { $null }
+    $base = "https://${Hostname}:$HttpsPort"
+    if ($null -eq $uris) {
+        Add-Check 'Entra' 'Redirect URIs' 'Info' 'could not read the app registration' "Make sure $base/ and $base/oauth are Web redirect URIs of the app (docs\entra-app-registration.md)."
+    } else {
+        $missing = @("$base/", "$base/oauth") | Where-Object { $uris -notcontains $_ }
+        if ($missing) { Add-Check 'Entra' 'Redirect URIs' 'Warn' "missing $($missing -join ', ')" "Add them as Web redirect URIs (docs\entra-app-registration.md has the command); without them sign-in fails with AADSTS50011." }
+        else { Add-Check 'Entra' 'Redirect URIs' 'Pass' "$base/ and /oauth registered" }
+    }
+}
 
 # ------------------------------------------------------------------ Deep checks (start a throwaway container)
 if ($Deep) {

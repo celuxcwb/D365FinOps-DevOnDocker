@@ -224,6 +224,25 @@ try {
             Update-SessionPath
             Add-Result 'sqlcmd' 'Done' 'ODBC Driver 17 + command-line utilities'
         }
+
+        # Cap SQL Server memory only when it is unlimited (the default): an uncapped SQL takes the RAM the AOS
+        # containers need and, under pressure, a database can end RECOVERY_PENDING mid-sync. An explicit value is kept.
+        $memGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+        $capMb = [math]::Max(4096, [math]::Min(12288, [int]($memGb * 1024 / 4)))
+        if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
+            Add-Result 'SQL Server max memory' $(if ($PlanOnly) { 'Planned' } else { 'Skipped' }) "cap at $capMb MB once sqlcmd is available"
+        } else {
+            $cur = @(& sqlcmd -S localhost -E -b -h -1 -W -Q "SET NOCOUNT ON; SELECT CAST(value_in_use AS nvarchar(16)) FROM sys.configurations WHERE name = N'max server memory (MB)'" 2>$null)
+            $curMb = if ($cur -and $cur[0] -match '^\d+$') { [long]$cur[0] } else { 0 }
+            if ($curMb -eq 0) { Add-Result 'SQL Server max memory' 'Skipped' 'could not read the current value' }
+            elseif ($curMb -lt 2147483647) { Add-Result 'SQL Server max memory' 'Present' "$curMb MB (kept)" }
+            elseif ($PlanOnly) { Add-Result 'SQL Server max memory' 'Planned' "unlimited -> $capMb MB" }
+            else {
+                & sqlcmd -S localhost -E -b -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)',$capMb; RECONFIGURE;" | Out-Null
+                if ($LASTEXITCODE -ne 0) { Add-Result 'SQL Server max memory' 'Failed' 'sp_configure failed' }
+                else { Add-Result 'SQL Server max memory' 'Done' "unlimited -> $capMb MB (no restart needed)" }
+            }
+        }
     }
 
     # ------------------------------------------------------------ 5. hosts entry
