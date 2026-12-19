@@ -6,6 +6,109 @@ Local Dynamics 365 Finance & Operations AOS containers for developers, built fro
 active Unified Developer Experience (UDE). MIT licensed. **No Microsoft binaries are shipped here**: the
 runtime is downloaded or linked on your machine, from your own entitlements.
 
+**Project site:** <https://celuxcwb.github.io/D365FinOps-DevOnDocker/> (English, Português, Español, Norsk, 日本語, 简体中文). Its source is `docs/site/` (template + one JSON per language); regenerate the pages with `docs\site\Build-Site.ps1`.
+
+## Goals
+
+- **Develop locally.** Compile, deploy, run and debug X++ against an AOS on your own machine. For a lot of
+  day-to-day work (forms, classes, tables, reports logic, unit tests, debugging) the inner loop can be 100 % local:
+  no round trip to a cloud environment for each change.
+- **One isolated environment per context.** Each instance has its own container, its own database copy
+  (`D365Exp_*`), its own custom models and its own URL, pinned to the exact application/platform build of a UDE.
+- **Only official sources.** Runtime, packages and the empty database come from Microsoft (UDE, LCS Shared Asset
+  Library, Developer Tools API) with your own access. The repository is scripts and documentation only.
+- **Simple to install and repeat.** A handful of prerequisites, one validator, one installer and one command per instance.
+
+## How the idea started
+
+The Unified Developer Experience (UDE) moved F&O development to environments hosted in Dataverse. Visual Studio
+still builds on your machine, but every deploy goes to the cloud environment, and waiting for it became the slowest
+part of the day. The question was simple: *the UDE already puts the full application packages and the compiler on
+the developer's machine, so why not run the AOS there too?* The first experiments ran an AOS in a Windows
+container from those packages; once login and forms worked, the work turned into a repeatable helper built only
+from official sources, plus a Visual Studio extension that deploys what you build.
+
+## Developing without depending on a UDE environment
+
+The helper uses the application packages and the compiler that the UDE already put on your machine
+(`%LOCALAPPDATA%\Microsoft\Dynamics365\<version>`). Once a version is there, compiling, deploying and testing happen
+against the local container: the UDE environment does not have to be available for that. The UDE is still needed to
+download a new version (or update) of the packages, once, and to validate and integrate on the shared environment with
+the team and the customer. Sign-in to the local AOS still goes through Entra ID.
+
+## Who it helps most
+
+Partner developers who serve **several customers from the same machine**. Each customer usually means a different
+UDE, a different application build and platform, different models and different data. With this helper each of them
+becomes an independent instance with its own local database, configured once:
+
+```
+d365fo-customerA   10.0.2645.136 / 7.0.7996.119   D365Exp_customerA   models A   https://customer-a.ondocker.local:18443/
+d365fo-customerB   10.0.2790.127 / 7.0.8199.82    D365Exp_customerB   models B   https://customer-b.ondocker.local:18444/
+```
+
+Stop the ones you are not using (they keep their database, models and settings) and start the one you need in
+about 4 minutes. Instances of the same build share the version cache through hard links, so a second one costs
+almost no disk.
+
+## Benefits of local containers
+
+| | What you get |
+|---|---|
+| Fast inner loop | Build in Visual Studio, the extension deploys the changed packages into the local AOS; no cloud deploy queue |
+| Isolation | Container + database copy per instance; a broken database or experiment does not affect the others |
+| Disposable | No data lives in the container: `-ReplaceContainer` recreates it in minutes; the database copy is recreated in seconds |
+| Exact versions | Each instance is pinned to its UDE's application and platform; platform builds are never mixed |
+| Independent of the UDE environment | After the first download of a version, compiling, running and debugging need no UDE or other cloud environment (sign-in still goes through Entra ID) |
+| Lower cost | Runs on the developer's own workstation; no VM per developer per project |
+| Traceable | Every step of every run is in `history.jsonl` with its duration |
+
+## Times measured
+
+Measured on a developer workstation (Windows 11, SQL Server Developer on the host) during the alpha validation
+cycles, 10.0.2645.136 and 10.0.2790.x builds, from the run history.
+
+**Day to day, every build.** The container, the database and the cache stay in place; only the AOS restarts.
+
+| Operation | Time |
+|---|---|
+| Build in Visual Studio → AOS ready to test (deploy of the changed packages + IIS/AOS restart in the container) | about 2 min (measured: 122 s) |
+| Start a stopped container (start of the day, switching customer) | about 4 min (2–8 min) |
+| Database copy for a new instance | 2–30 s |
+
+**Only when the UDE moves to a new build** (once per application/platform version, never on a normal build):
+
+| Operation | Time |
+|---|---|
+| Preflight + version resolution | under 30 s |
+| First cache of the new build | 16–25 min; reads ~220–280 MB of a ~6.4 GB package (~4 %) |
+| Create the container of the new version (cache ready, no sync) | about 6–7 min end to end |
+| Custom models compiled with the build's `xppc` | 1–11 min, depending on the models |
+| Full database sync (only when the platform changed or models were added) | 20–45 min |
+| Minor update of a build already cached for another build | about half of the package entries reused by hard link |
+
+## Docker vs. a local VHD vs. an Azure VM (projection)
+
+Before UDE, F&O developers worked either on a cloud-hosted development VM (one per developer, per project, often a
+D13 v2-class VM; partners quote roughly US$ 700–800/month pay-as-you-go when it runs all the time) or on the
+development VHD Microsoft publishes in LCS, run locally in Hyper-V. Rough comparison, to be adjusted to your own
+prices and habits:
+
+| | Azure development VM | Local VHD (Hyper-V) | DevOnDocker on the workstation |
+|---|---|---|---|
+| Infrastructure cost | One VM per developer and per customer/version, billed per hour plus disks | No cloud cost, but a full VM (Windows Server, SQL Server, Visual Studio, AOS) on the developer's machine | No extra infrastructure; uses the developer's machine (32 GB RAM recommended) |
+| Memory and CPU | Sized and billed per VM | RAM reserved for a whole second machine: guest OS, SQL Server, Visual Studio and AOS | Shares the host's SQL Server and Visual Studio; ~2 GB per running AOS (+1.5 GB with Batch) |
+| Several customers | One VM each, each with its own patching, start/stop and RDP | One copy of the virtual disk per customer/version, each with its own SQL Server and data | One container + database each, on one machine |
+| Start of the day | Start VM, RDP, wait for services | Start the VM in Hyper-V, sign in, wait for services | `docker start`, AOS healthy in about 4 min |
+| Works without the UDE environment | Yes, but the VM itself must run in Azure | Yes, at the version of the VHD | Yes, to compile and test: it uses the UDE packages already on the machine |
+| New environment | Deployment of a VM | Download and extract the VHD, configure the VM (hours) | Minutes from a cached version; a database copy in seconds |
+| Version alignment | Manual servicing of each VM | Fixed at the version of the VHD; updates applied inside the VM | Follows the UDE build automatically; minor updates download only changed entries |
+| Disk per extra environment | A full VM disk | A full virtual disk | Hard links to the shared cache + one database |
+| Developer experience | Visual Studio inside the VM, over RDP | Visual Studio inside the VM (Hyper-V console or RDP) | Native Visual Studio on the host, debugger attached to the AOS in the container |
+
+The VM remains the right choice when you need a shared, always-on environment or a tier-2+ topology; the local
+container is for the individual developer's inner loop.
+
 ## Prerequisites
 
 Windows 11 Pro/Enterprise 24H2 or later, Docker (Windows containers), SQL Server Developer, Azure CLI and the UDE
