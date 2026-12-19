@@ -1,0 +1,1 @@
+This project contains original tooling code only. Microsoft Dynamics 365 Finance and Operations binaries are not redistributed by this project.

@@ -1,0 +1,113 @@
+﻿# D365FinOpsOnDockerTools
+
+Visual Studio 2022 extension for the D365FO container helper. Build in Visual Studio as usual; the extension publishes what you built to the Finance and Operations AOS running in Docker, without restarting the container. There is nothing to set up.
+
+The extension and the helper share one contract. The helper **creates** instances (image, runtime, database, certificates, Entra). The extension **reads** them and publishes builds into them. It never creates, renames or reconfigures containers or databases.
+
+## How it works
+
+1. **Build** a D365 project in Visual Studio. The extension notes which packages the build compiled and with which UDE (the one picked in *Extensions > Dynamics 365 > Configure metadata*).
+2. **Deploy** happens right after a successful build (on by default), or with *Deploy to Docker* on the project or solution right-click menu, *Extensions > Dynamics 365 > Docker* or the panel.
+3. **Follow it** in the status bar. Details go to the *D365 FinOps on Docker* pane of the Output window, which opens by itself only when something fails.
+
+The target is the helper instance created for exactly the UDE's application and platform versions, and the extension never guesses between others' instances: it uses your earlier choice, else the only instance that fits, else the one that already runs your packages. When several fit and none of those applies, nothing is deployed until you choose in the panel (the choice is kept per UDE). If none fits, the panel says which helper command creates one.
+
+## Creating an environment
+
+When no container runs the UDE's versions, the panel offers *Create environment...* (also *Extensions > Dynamics 365 > Docker > Create Environment...* and the *Environment* tab, for another one). The dialog fills in the helper's `New-D365FoInstance.ps1` for the UDE Visual Studio builds with: its version (fixed, so the container always matches your builds), a free name and port, the database to copy (Microsoft's official empty database by default, or one on the host SQL Server), the new database, the host name, database sync and Batch.
+
+The helper does the work exactly as from the command line, so it needs `az login` with an account that has LCS access and takes the tenant settings and secrets from its own `config.json` and `Secrets` folder; the extension passes none. The first instance of a version downloads its packages, which can take an hour or more; follow it in the *Logs* tab or cancel it with *Cancel* on the toolbar (downloads are kept). When it is done, the UDE's builds deploy to the new instance.
+
+The helper's folder (the one with `New-D365FoInstance.ps1`) comes from *Tools > Options > D365 FinOps on Docker > Helper scripts folder*, else the `D365FO_HELPER` environment variable, else the usual clone locations; the dialog asks when it finds none and remembers the choice.
+
+## Starting and stopping the environment
+
+*Extensions > Dynamics 365 > Docker > Start Environment* (or *Start* in the panel) starts the host SQL Server service when it is stopped (Windows asks for administrator rights), Docker Desktop when its engine does not answer, then the instance's container, and waits until the AOS answers. A Linux engine is reported, not switched, because switching stops every Linux container. *Stop Environment* (or *Stop*) stops only that container and frees its memory; Docker Desktop keeps running for other containers, and the database on the host SQL Server is not touched.
+
+A package is deployed only when the instance does not run its newest build yet, so a build with no change does not restart the AOS.
+
+## The D365 Docker panel
+
+*Extensions > Dynamics 365 > Docker > D365 Docker Panel* (also *View > Other Windows*) opens as a tab next to the Output window. Like Visual Studio's own tool windows it has:
+
+- **A toolbar:** *Start*, *Stop*, *Restart AOS*, *Deploy* (with the number of packages waiting), refresh and open in the browser. Buttons that do not apply are greyed out, and their tooltip says why.
+- **One line saying where builds go:** the container (a list when several fit the UDE), its state and the UDE with its versions. Under it, the last thing that happened.
+- **Tabs:**
+  - *Status*: problems, and for each package its last build for this container and whether the container runs it. When a package cannot be deployed, one line says why and what to do, for example that it was last built with another platform's UDE.
+  - *Environment*: what the instance was created from and connects to, read from the helper's files (never a password):
+    - *Container*: instance, container, image, database sync at creation, creation time.
+    - *Database*: the host SQL Server and its service state (with *Start SQL Server*), the database, the database it was copied from (Microsoft's Empty Data when none was given) and the SQL login.
+    - *Address and certificate*: the address, whether the host name points to this machine (with *Add to hosts file*), and whether the certificate is trusted (with *Trust*, for your Windows user only, as the helper's `Register-D365FoTls.ps1`).
+    - *Versions and folders*, and **Run Batch in this container**. Off frees about 1.5 GB and makes AOS restarts faster, but batch jobs do not run. The choice is kept per instance, so it can be set while the container is stopped: it is applied at once when the container runs, otherwise when *Start* starts it. Turning Batch on takes a few minutes while it loads the metadata; the AOS keeps running.
+  - *Build & deploy*: deploy after each build, *Clean full build and deploy*, and the link to the options.
+  - *Logs*: what the extension did, and *Container logs* (the last 200 lines of `docker logs`).
+
+## Options
+
+*Tools > Options > D365 FinOps on Docker > General*:
+
+- **Deploy after each successful build** (on). The same switch as the panel's check box and *Extensions > Dynamics 365 > Docker*. One setting for every UDE (before 0.2.1 it was kept per UDE).
+- **AOS health timeout (minutes)** (10). How long deploy, *Restart AOS* and *Start* wait for the AOS before reporting a failure; a deploy then rolls back.
+- **Open the Output window when an operation fails** (on).
+- **Helper root folder** (empty). Empty uses `D365FO_ROOT`, as the helper does, else `C:\D365Finops`.
+- **Helper scripts folder** (empty). The folder with `New-D365FoInstance.ps1`, for *Create environment*. Empty uses `D365FO_HELPER`, else the usual clone locations.
+
+## Never mixing platform builds
+
+Every UDE configuration shares one model store, so the compiled files there say nothing about which platform built them. The extension therefore records each build as it happens:
+
+- **Visual Studio builds:** after a successful build, every package whose assembly was written during the build is recorded in `C:\D365Finops\Build\visual-studio-builds.json` with the UDE, its platform and the assembly SHA-256. The UDE's `xppc.exe` must be its exact platform build. An incremental build is recorded only if every module it kept came from the previous recorded build of the same platform; otherwise the panel asks for one *Rebuild*.
+- **Compile without Visual Studio:** compiles the solution's packages with the UDE's own xppc in `C:\D365Finops\Build\<version>` (junctions to the UDE's standard packages, a copy of the package sources, third-party assemblies, xppc and LabelC), and records them in that folder's `build-manifest.json`.
+
+Deploy accepts a package only while its assembly on disk is still the recorded one, and only if it was compiled by the instance's platform. The staged copy is checked again, so a build that runs during a deploy cannot slip in.
+
+## The contract with the helper
+
+| Item | Owner | Location |
+|---|---|---|
+| Instance descriptor (container, hostname, port, application, platform, database) | helper | `C:\D365Finops\Instances\<name>\instance\deployment.json` |
+| Compiled custom packages | extension | `C:\D365Finops\Instances\<name>\models\{staging,active,previous}\<package>` |
+| Bind mount | helper, at creation | `models\active` â†’ `C:\AOSService\LocalModelPackages` (read-write) |
+| PackagesLocalDirectory | helper initializer (`D365_PACKAGES_SOURCE`) | links in the container layer to the shared official PLD, mounted read-only at `C:\D365Source\PackagesLocalDirectory` |
+| Package links | helper initializer at start; extension for packages added later | `C:\AOSService\PackagesLocalDirectory\<package>` â†’ `LocalModelPackages\<package>` |
+| Health check | helper image | `C:\D365Container\Test-AosHealth.ps1` |
+| Build records | extension | `C:\D365Finops\Build\visual-studio-builds.json`, `C:\D365Finops\Build\<version>\{pld,logs,build-manifest.json}` (`D365FINOPS_BUILD_ROOT` moves them) |
+| Preferences per UDE | extension | `C:\D365Finops\Environments\<xppconfig>.environment.json` (chosen instance when several fit, deploy after build) |
+
+Custom packages must not be baked into the instance's PackagesLocalDirectory: a real folder there shadows the deployed build, and the deploy refuses to continue.
+
+With `D365_PACKAGES_SOURCE` the instance needs no hard-link snapshot of the PackagesLocalDirectory: every instance of the same version shares one read-only copy, and its writable PackagesLocalDirectory holds only links. This was verified on 10.0.2645.136 / 7.0.7996.119.
+
+## Deploy cycle
+
+1. **Gates**, nothing stopped yet:
+   - the instance runs the UDE's application and platform versions, and each package's recorded build was compiled by that platform;
+   - the instance database exists;
+   - the container is running with the `models\active` mount;
+   - no custom package exists as a real folder in the instance PackagesLocalDirectory.
+2. **Stage:** the runtime folders (`bin`, `Descriptor`, `Resources`, `XppMetadata`, `Reports`, `AdditionalFiles`) are mirrored into `models\staging`. Only changed files are copied, and the staged assembly must still match the record. Model sources stay on the host.
+3. **Stop:** only the `AOSService` app pool and the `DynamicsAxBatch` service are stopped, and the deploy waits until the worker process releases the files.
+4. **Swap:** `active\<package>` is renamed to `previous\<package>`, and `staging\<package>` to `active\<package>`. No file is copied while the AOS is stopped; writing thousands of files into the bind-mounted folder took over an hour in testing.
+5. **Link:** packages added since the container started are linked into PackagesLocalDirectory.
+6. **Start:** the pool and Batch are started, and the deploy waits for the helper's health check.
+7. **Rollback:** on failure, the folders are renamed back and the AOS is restarted.
+
+A build that finishes while a deploy runs is deployed right after it. New tables or fields still need a database sync; that step is not automated yet.
+
+## Installing
+
+Download `D365FinOpsOnDockerTools-<version>.vsix` from the repository's releases, close Visual Studio and open the file
+(or run `VSIXInstaller.exe <file>`). It needs Visual Studio 2022 with the Dynamics 365 Finance and Operations tools (UDE)
+and an instance created by the helper, or the helper's scripts to create one from Visual Studio.
+
+## Building
+
+```powershell
+msbuild D365FinOpsOnDockerTools.sln /restore /p:Configuration=Release
+```
+
+The output is `src\D365FinOpsOnDockerTools\bin\Release\D365FinOpsOnDockerTools.vsix`. Press F5 to debug in the experimental instance.
+Before packaging a new version, delete `src\D365FinOpsOnDockerTools\obj\Release\extension.vsixmanifest`: an incremental build
+can keep the previous version number inside the `.vsix`.
+
+The Microsoft FinOps VSIX and the AOS runtime are prerequisites and are not redistributed here.

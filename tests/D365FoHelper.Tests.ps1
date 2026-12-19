@@ -222,7 +222,21 @@ Describe 'Public repository hygiene' {
     }
     It 'has no GUIDs except the empty one and the fixed SSL binding app id' {
         $allowed = '00000000-0000-0000-0000-000000000000', '8E893FA0-5C7D-4F31-B495-7A48E21B9C31'
-        $guids = $files | Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
+        $guids = $files | Where-Object { $_.FullName -notmatch '\\vs-extension\\' -and $_.Name -ne 'D365FoHelper.Tests.ps1' } |
+            Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
+            ForEach-Object { $_.Matches.Value } | Where-Object { $allowed -notcontains $_.ToUpper() } | Sort-Object -Unique
+        ($guids -join ', ') | Should BeNullOrEmpty
+    }
+    It 'uses only the Visual Studio extension''s own identifiers in vs-extension' {
+        # Visual Studio needs fixed GUIDs: the extension's package, commands, tool window, options page, Output pane and project,
+        # plus Visual Studio's own (project types, Output window) and the Dynamics 365 menu the commands are placed in.
+        $allowed = '00000000-0000-0000-0000-000000000000',
+            'D6BDB4D6-9F1C-4B8D-9A7A-0A54B1D2F2A1', 'E5A3A7D6-ECB3-42DE-B8D8-2DCE22A4DF38', '8BDC0D8F-0D44-4F74-9D88-68DA2D4F3DB3',
+            '5B0D1E6C-7C1F-4F0B-9D6A-3C2E8F4A1B70', '3F4D1C2A-8B6E-4F0D-9A51-7C2E9B8D4A10', '5D2E8A43-6F0B-4B7E-9C51-2E0D3B6A9F14',
+            'A6D2B890-53C5-4B2F-9F4B-90BD590C2B46', '82B43B9B-A64C-4715-B499-D71E9CA2BD60', 'FAE04EC0-301F-11D3-BF4B-00C04F79EFBC',
+            '34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3', 'EE07FCD2-FE72-4ABA-92E5-2424EAEC9C23'
+        $guids = $files | Where-Object { $_.FullName -match '\\vs-extension\\' } |
+            Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
             ForEach-Object { $_.Matches.Value } | Where-Object { $allowed -notcontains $_.ToUpper() } | Sort-Object -Unique
         ($guids -join ', ') | Should BeNullOrEmpty
     }

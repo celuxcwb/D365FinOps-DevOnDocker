@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Commands package="guidD365FinOpsOnDockerToolsPackage">
+    <Menus>
+      <!-- Extensions > Dynamics 365 > Docker: next to the Microsoft tools' own Deploy and Build Models -->
+      <Menu guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" priority="0x0050" type="Menu">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="Dynamics365MenuGroup" />
+        <Strings>
+          <ButtonText>Docker</ButtonText>
+          <CommandName>Docker</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
+    <Groups>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="Dynamics365MenuGroup" priority="0x0050">
+        <Parent guid="guidDynamics365Menus" id="Dynamics365Menu" />
+      </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerEnvironmentGroup" priority="0x0050">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
+      </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" priority="0x0100">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
+      </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" priority="0x0200">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
+      </Group>
+      <!-- Right-click on a project or on the solution: where a developer already builds -->
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="ProjectContextGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
+      </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="SolutionContextGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNNODE" />
+      </Group>
+    </Groups>
+    <Buttons>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="StartEnvironmentCommand" priority="0x0100" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerEnvironmentGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Start Environment</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="StopEnvironmentCommand" priority="0x0101" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerEnvironmentGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Stop Environment</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="CreateEnvironmentCommand" priority="0x0102" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerEnvironmentGroup" />
+        <Strings><ButtonText>Create Environment...</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="DeployToDockerCommand" priority="0x0100" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings><ButtonText>Deploy to Docker</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="CleanBuildCommand" priority="0x0101" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Clean Full Build and Deploy</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="DeployAfterBuildCommand" priority="0x0102" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" />
+        <Strings><ButtonText>Deploy Automatically After Each Build</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="RefreshAosCommand" priority="0x0100" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
+        <Strings><ButtonText>Restart Docker AOS</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="ViewAosLogsCommand" priority="0x0101" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
+        <Strings><ButtonText>Docker AOS Logs</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="ShowEnvironmentManagerCommand" priority="0x0102" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
+        <Strings><ButtonText>D365 Docker Panel</ButtonText></Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+  <CommandPlacements>
+    <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="DeployToDockerCommand" priority="0x0100">
+      <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="ProjectContextGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="DeployToDockerCommand" priority="0x0100">
+      <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="SolutionContextGroup" />
+    </CommandPlacement>
+    <!-- Also under View > Other Windows, so the panel can be found without the D365 tools' menu -->
+    <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="ShowEnvironmentManagerCommand" priority="0x0100">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+    </CommandPlacement>
+  </CommandPlacements>
+  <Symbols>
+    <GuidSymbol name="guidD365FinOpsOnDockerToolsPackage" value="{d6bdb4d6-9f1c-4b8d-9a7a-0a54b1d2f2a1}" />
+    <!-- The Microsoft Dynamics 365 tools' command set and their "Dynamics 365" menu (Extensions > Dynamics 365) -->
+    <GuidSymbol name="guidDynamics365Menus" value="{ee07fcd2-fe72-4aba-92e5-2424eaec9c23}">
+      <IDSymbol name="Dynamics365Menu" value="0x1021" />
+    </GuidSymbol>
+    <GuidSymbol name="guidD365FinOpsOnDockerToolsCmdSet" value="{e5a3a7d6-ecb3-42de-b8d8-2dce22a4df38}">
+      <IDSymbol name="ProjectContextGroup" value="0x1021" />
+      <IDSymbol name="SolutionContextGroup" value="0x1022" />
+      <IDSymbol name="Dynamics365MenuGroup" value="0x1030" />
+      <IDSymbol name="DockerMenu" value="0x1031" />
+      <IDSymbol name="DockerDeployGroup" value="0x1032" />
+      <IDSymbol name="DockerContainerGroup" value="0x1033" />
+      <IDSymbol name="DockerEnvironmentGroup" value="0x1034" />
+      <IDSymbol name="StartEnvironmentCommand" value="0x0106" />
+      <IDSymbol name="StopEnvironmentCommand" value="0x0107" />
+      <IDSymbol name="CreateEnvironmentCommand" value="0x0108" />
+      <IDSymbol name="DeployToDockerCommand" value="0x0100" />
+      <IDSymbol name="RefreshAosCommand" value="0x0101" />
+      <IDSymbol name="ViewAosLogsCommand" value="0x0102" />
+      <IDSymbol name="ShowEnvironmentManagerCommand" value="0x0103" />
+      <IDSymbol name="CleanBuildCommand" value="0x0104" />
+      <IDSymbol name="DeployAfterBuildCommand" value="0x0105" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

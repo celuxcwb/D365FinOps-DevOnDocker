@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     # Instance name (letters, digits, '-'). Default: derived from the application build.
     [ValidatePattern('^[a-z0-9][a-z0-9-]{1,40}$')][string]$Name,
@@ -220,22 +220,30 @@ try {
         if ($dbPlatform -and [version]$dbPlatform -lt [version]$v.Platform -and ([version]$dbPlatform).Build -ne ([version]$v.Platform).Build) {
             Write-D365Info "Database platform $dbPlatform is older than $($v.Platform): schema sync only; release-update data scripts are not run yet."
         }
-        $job = Start-Job -ScriptBlock { param($c) & docker exec $c powershell -NoProfile -ExecutionPolicy Bypass -File C:\D365BootstrapScripts\Invoke-SyncEngineInsideContainer.ps1 2>&1 } -ArgumentList $container
-        $lastStep = ''
-        while ($job.State -eq 'Running') {
-            Start-Sleep -Seconds 30
-            $log = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
-            if ($log) {
-                $line = (Select-String -LiteralPath $log.FullName -Pattern 'Beginning sync step: (.+?)\.?$' | Select-Object -Last 1)
-                if ($line -and $line.Matches[0].Groups[1].Value -ne $lastStep) {
-                    $lastStep = $line.Matches[0].Groups[1].Value
-                    Write-D365Info ("sync: {0}" -f ($lastStep -replace '^(.{0,90}).*$', '$1'))
+        # The sync engine marks transient failures (lost SQL connection, SQL Server paged out or short of memory) with
+        # "Should retry?: yes". Run it once more in that case: the second pass only finishes what is left, much faster.
+        for ($syncAttempt = 1; $syncAttempt -le 2; $syncAttempt++) {
+            $job = Start-Job -ScriptBlock { param($c) & docker exec $c powershell -NoProfile -ExecutionPolicy Bypass -File C:\D365BootstrapScripts\Invoke-SyncEngineInsideContainer.ps1 2>&1 } -ArgumentList $container
+            $lastStep = ''
+            while ($job.State -eq 'Running') {
+                Start-Sleep -Seconds 30
+                $log = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+                if ($log) {
+                    $line = (Select-String -LiteralPath $log.FullName -Pattern 'Beginning sync step: (.+?)\.?$' | Select-Object -Last 1)
+                    if ($line -and $line.Matches[0].Groups[1].Value -ne $lastStep) {
+                        $lastStep = $line.Matches[0].Groups[1].Value
+                        Write-D365Info ("sync: {0}" -f ($lastStep -replace '^(.{0,90}).*$', '$1'))
+                    }
                 }
             }
+            $out = Receive-Job $job; Remove-Job $job
+            $log = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' | Sort-Object LastWriteTime | Select-Object -Last 1
+            if (Select-String -LiteralPath $log.FullName -Pattern 'Success: yes' -Quiet) { break }
+            $retryable = Select-String -LiteralPath $log.FullName -Pattern 'Should retry\?: yes' -Quiet
+            if ($syncAttempt -ge 2 -or -not $retryable) { throw "Database sync failed; see $($log.FullName)" }
+            $reason = (Select-String -LiteralPath $log.FullName -Pattern 'Log level - Error \| (.{0,120})' | Select-Object -Last 1)
+            Write-D365Info ("The sync failed with a transient error ({0}); running it once more." -f $(if ($reason) { $reason.Matches[0].Groups[1].Value } else { $log.Name }))
         }
-        $out = Receive-Job $job; Remove-Job $job
-        $log = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' | Sort-Object LastWriteTime | Select-Object -Last 1
-        if (-not (Select-String -LiteralPath $log.FullName -Pattern 'Success: yes' -Quiet)) { throw "Database sync failed; see $($log.FullName)" }
         $dbPlatform = (& sqlcmd -S localhost -E -b -h -1 -W -d $Database -Q "SET NOCOUNT ON; select top 1 BuildVersion from SchemaVersion" | Select-Object -First 1)
         Complete-D365Step "Success: yes; database platform $dbPlatform" @{ log = $log.Name }
     } else { Complete-D365Step "not needed (database already at $dbPlatform)" -Skipped }

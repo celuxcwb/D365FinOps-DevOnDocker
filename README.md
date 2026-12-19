@@ -43,6 +43,15 @@ Useful options: `-Version 10.0.NNNN.NN` (another installed UDE build), `-Replace
 e.g. to change `-Hostname`/`-HttpsPort`; no data lives in it), `-SecretsRoot`/`-SqlLogin` (separate certificates
 and SQL login), `-Sync Never`, `-Batch Disabled` (lighter and faster, no batch jobs: [docs/performance.md](docs/performance.md)).
 
+## Visual Studio extension
+
+[`vs-extension`](vs-extension/README.md) holds *D365 FinOps on Docker Tools* for Visual Studio 2022: build in Visual Studio as
+usual and what you built is deployed to the instance of the UDE's versions, without restarting Visual Studio. It adds
+*Extensions > Dynamics 365 > Docker* (start/stop the environment, deploy, clean full build, create an environment with
+`New-D365FoInstance.ps1`) and the *D365 Docker* panel (status, SQL Server, certificate, Batch, logs). Install the `.vsix`
+attached to each [release](https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases), or build it from
+`vs-extension\D365FinOpsOnDockerTools.sln`.
+
 ## Documentation
 
 | Page | What it covers |
