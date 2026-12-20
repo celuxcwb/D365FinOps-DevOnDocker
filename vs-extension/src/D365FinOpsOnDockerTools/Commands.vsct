@@ -23,6 +23,9 @@
       <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" priority="0x0100">
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
       </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerSyncGroup" priority="0x0150">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
+      </Group>
       <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" priority="0x0200">
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
       </Group>
@@ -64,6 +67,26 @@
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerDeployGroup" />
         <Strings><ButtonText>Deploy Automatically After Each Build</ButtonText></Strings>
       </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="SyncChangedCommand" priority="0x0100" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerSyncGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Sync Database: Changed Customizations</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="SyncAllCustomCommand" priority="0x0101" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerSyncGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Sync Database: All Customizations</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="SyncFullCommand" priority="0x0102" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerSyncGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Sync Database: Full</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="OpenInBrowserCommand" priority="0x0090" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings><ButtonText>Open Environment in Browser</ButtonText></Strings>
+      </Button>
       <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="RefreshAosCommand" priority="0x0100" type="Button">
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
         <Strings><ButtonText>Restart Docker AOS</ButtonText></Strings>
@@ -85,6 +108,10 @@
     <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="DeployToDockerCommand" priority="0x0100">
       <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="SolutionContextGroup" />
     </CommandPlacement>
+    <!-- Also right under Extensions > Dynamics 365, next to the Docker submenu, so the panel is one click away -->
+    <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="ShowEnvironmentManagerCommand" priority="0x0040">
+      <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="Dynamics365MenuGroup" />
+    </CommandPlacement>
     <!-- Also under View > Other Windows, so the panel can be found without the D365 tools' menu -->
     <CommandPlacement guid="guidD365FinOpsOnDockerToolsCmdSet" id="ShowEnvironmentManagerCommand" priority="0x0100">
       <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
@@ -104,9 +131,14 @@
       <IDSymbol name="DockerDeployGroup" value="0x1032" />
       <IDSymbol name="DockerContainerGroup" value="0x1033" />
       <IDSymbol name="DockerEnvironmentGroup" value="0x1034" />
+      <IDSymbol name="DockerSyncGroup" value="0x1035" />
+      <IDSymbol name="SyncChangedCommand" value="0x010A" />
+      <IDSymbol name="SyncAllCustomCommand" value="0x010B" />
+      <IDSymbol name="SyncFullCommand" value="0x010C" />
       <IDSymbol name="StartEnvironmentCommand" value="0x0106" />
       <IDSymbol name="StopEnvironmentCommand" value="0x0107" />
       <IDSymbol name="CreateEnvironmentCommand" value="0x0108" />
+      <IDSymbol name="OpenInBrowserCommand" value="0x0109" />
       <IDSymbol name="DeployToDockerCommand" value="0x0100" />
       <IDSymbol name="RefreshAosCommand" value="0x0101" />
       <IDSymbol name="ViewAosLogsCommand" value="0x0102" />

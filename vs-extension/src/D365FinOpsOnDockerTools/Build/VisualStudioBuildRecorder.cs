@@ -19,7 +19,8 @@ internal static class VisualStudioBuildRecorder
     /// Records every package whose assembly this build wrote. Returns the recorded package names;
     /// <paramref name="notes"/> explains packages that were built but cannot be trusted.
     /// </summary>
-    public static List<string> Record(XppConfigInfo config, DateTime buildStartedUtc, bool rebuildAll, List<string> notes)
+    public static List<string> Record(XppConfigInfo config, DateTime buildStartedUtc, bool rebuildAll, List<string> notes,
+        Func<SourcePackage, bool>? accept = null)
     {
         var recorded = new List<string>();
         var platform = config.PlatformVersion;
@@ -35,6 +36,7 @@ internal static class VisualStudioBuildRecorder
         {
             var assembly = BuildWorkspace.AssemblyIn(package.SourcePath, package.Name);
             if (!File.Exists(assembly) || File.GetLastWriteTimeUtc(assembly) < buildStartedUtc) continue; // not built now
+            if (accept != null && !accept(package)) continue;
 
             var previous = manifest.Packages.FirstOrDefault(p => string.Equals(p.Name, package.Name, StringComparison.OrdinalIgnoreCase));
             if (!rebuildAll && !ModulesFromOnePlatform(package, buildStartedUtc, previous, platform))

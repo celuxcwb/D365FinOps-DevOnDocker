@@ -101,6 +101,126 @@ foreach ($name in @(" + List(packages) + @")) {
 }
 ";
 
+    /// <summary>
+    /// Runs SyncEngine.exe of the container's PackagesLocalDirectory against the instance database, like the
+    /// helper's runtime\Invoke-SyncEngineInsideContainer.ps1: only an isolated D365Exp_* database, with the
+    /// login the container already holds. No list: fullall. A list file (one name per line): partiallist,
+    /// in batches that fit SyncEngine's command line. The AOS is stopped and started by the caller.
+    /// </summary>
+    public static string SyncDatabase(string? listFile, int batchCharacters) => @"
+$ErrorActionPreference = 'Stop'
+$secret = Get-Content -LiteralPath 'C:\D365Secrets\sql.json' -Raw | ConvertFrom-Json
+if ($secret.IsolatedForExperiment -ne $true -or $secret.Database -notmatch '^D365Exp_') { throw 'Database sync is restricted to an isolated D365Exp_* database.' }
+$packages = '" + ContainerLayout.PackagesRoot + @"'
+$engine = Join-Path $packages 'bin\SyncEngine.exe'
+if (-not (Test-Path -LiteralPath $engine)) { throw ""SyncEngine.exe not found at $engine"" }
+[xml]$webConfig = Get-Content -LiteralPath 'C:\AOSService\WebRoot\web.config'
+$dbServer = [string](@($webConfig.configuration.appSettings.add) | Where-Object key -eq 'DataAccess.DbServer' | Select-Object -First 1).value
+if (-not $dbServer) { $dbServer = [string]$secret.Server }
+$connect = ""Data Source=$dbServer;Initial Catalog=$($secret.Database);Integrated Security=False;User Id=$($secret.Login);Password=$($secret.Password);TrustServerCertificate=True;Encrypt=True""
+if ($connect -match '""') { throw 'SQL connection values contain unsupported characters.' }
+$secret = $null
+$logs = 'C:\D365Logs\DbSync'
+New-Item -ItemType Directory -Path $logs -Force | Out-Null
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$listFile = '" + (listFile ?? string.Empty).Replace("'", "''") + @"'
+$batches = @()
+if ($listFile) {
+    if (-not (Test-Path -LiteralPath $listFile)) { throw ""The sync list $listFile is not visible in the container (is the instance logs folder mounted at C:\D365Logs?)"" }
+    $current = New-Object System.Collections.Generic.List[string]
+    $length = 0
+    foreach ($name in (Get-Content -LiteralPath $listFile | Where-Object { $_ -match '^[A-Za-z0-9_]+$' })) {
+        if ($current.Count -gt 0 -and $length + $name.Length + 1 -gt " + batchCharacters + @") { $batches += ,($current.ToArray()); $current.Clear(); $length = 0 }
+        $current.Add($name); $length += $name.Length + 1
+    }
+    if ($current.Count -gt 0) { $batches += ,($current.ToArray()) }
+    if ($batches.Count -eq 0) { throw 'The sync list is empty.' }
+} else {
+    $batches = @(,@())
+}
+$version = (Get-Item $engine).VersionInfo.FileVersion
+$state = @{ Total = 0.0; Ok = $false; Views = @{} }
+function Invoke-Sql([string]$query) {
+    $connection = New-Object System.Data.SqlClient.SqlConnection $connect
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand(); $command.CommandText = $query; $command.CommandTimeout = 120
+        $reader = $command.ExecuteReader(); $rows = @()
+        while ($reader.Read()) { $rows += ,@($reader.GetValue(0), $reader.GetValue(1)) }
+        $reader.Close(); return ,$rows
+    } finally { $connection.Dispose() }
+}
+function Get-DbNow { (Invoke-Sql 'SELECT SYSDATETIME(), 0')[0][0] }
+# SyncEngine can exit 0 although views failed: a standard view that selects a field an extension adds to a table
+# of a later batch ('You need to run a full sync!'). Those are checked in the database at the end.
+function Invoke-SyncBatch([string[]]$names, [string]$what, [string]$file) {
+    $arguments = @(""-metadatabinaries=`""$packages`"""", ""-connect=`""$connect`"""", '-fallbacktonative=False', '-verbosity=Normal')
+    if ($names.Count -gt 0) {
+        $arguments += '-syncmode=partiallist'
+        $arguments += ""-synclist=`""$($names -join ',')`""""
+        $what = ""$what`: $($names.Count) object(s)""
+    } else {
+        $arguments += '-syncmode=fullall'
+    }
+    $out = Join-Path $logs ""syncengine-$stamp-$file.log""
+    $err = Join-Path $logs ""syncengine-$stamp-$file.stderr.log""
+    $startedDb = Get-DbNow
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $process = Start-Process -FilePath $engine -ArgumentList $arguments -WorkingDirectory (Split-Path $engine) -PassThru -Wait -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+    $state.Total += $clock.Elapsed.TotalSeconds
+    ""SyncEngine $version, $what, exit $($process.ExitCode), $([math]::Round($clock.Elapsed.TotalMinutes, 1)) min. Log: $(Split-Path $out -Leaf)""
+    $lines = @(Get-Content -LiteralPath $out -ErrorAction SilentlyContinue)
+    $views = @(); $other = @()
+    for ($l = 0; $l -lt $lines.Count; $l++) {
+        if ($lines[$l] -notmatch 'Database execution failed: (.*)') { continue }
+        $reason = $Matches[1]
+        if ($l + 1 -lt $lines.Count -and $lines[$l + 1] -match '^\s*CREATE VIEW \[DBO\]\.\[(\w+)\]') { $views += $Matches[1] } else { $other += $reason }
+    }
+    foreach ($view in ($views | Sort-Object -Unique)) { $state.Views[$view] = $startedDb }
+    if ($views.Count) { ""  $(@($views | Sort-Object -Unique).Count) view(s) failed, to be checked at the end: $((@($views | Sort-Object -Unique) | Select-Object -First 5) -join ', ')"" }
+    if ($process.ExitCode -ne 0 -or $other.Count) {
+        $sample = @(Get-Content -LiteralPath $err -ErrorAction SilentlyContinue | Where-Object { $_ -match 'error|exception' } | Select-Object -First 3) + @($other | Select-Object -First 3)
+        ""  failed: $($sample -join ' | ')""
+    }
+    $state.Ok = ($process.ExitCode -eq 0 -and $other.Count -eq 0)
+}
+function Get-BrokenViews {
+    if ($state.Views.Count -eq 0) { return ,@() }
+    $names = ($state.Views.Keys | ForEach-Object { ""('$_')"" }) -join ','
+    $dates = @{}
+    foreach ($row in (Invoke-Sql ""SELECT n.name, v.modify_date FROM (VALUES $names) n(name) LEFT JOIN sys.views v ON v.name = n.name"")) { $dates[[string]$row[0]] = $row[1] }
+    # Fixed when a later batch created the view again after it failed.
+    return ,@($state.Views.Keys | Where-Object { $dates[$_] -is [DBNull] -or $dates[$_] -le $state.Views[$_] } | Sort-Object)
+}
+$failed = @()
+for ($i = 0; $i -lt $batches.Count; $i++) {
+    $what = if ($batches[$i].Count) { ""batch $($i + 1) of $($batches.Count)"" } else { 'full sync' }
+    Invoke-SyncBatch $batches[$i] $what ($i + 1)
+    if (-not $state.Ok) { $failed += $i }
+}
+# A batch can fail only because what it uses is in a later batch; those run once more at the end.
+if ($failed.Count -gt 0 -and $batches.Count -gt 1) {
+    ""Retrying $($failed.Count) failed batch(es) now that the other batches are synced...""
+    $still = @()
+    foreach ($i in $failed) {
+        Invoke-SyncBatch $batches[$i] ""batch $($i + 1) of $($batches.Count) (retry)"" ""$($i + 1)retry""
+        if (-not $state.Ok) { $still += $i }
+    }
+    $failed = $still
+}
+$broken = Get-BrokenViews
+if ($state.Views.Count -gt 0) { ""$($state.Views.Count - $broken.Count) of $($state.Views.Count) failed view(s) were created again by a later batch."" }
+if ($broken.Count -gt 0) {
+    ""Syncing the $($broken.Count) view(s) still missing or out of date...""
+    Invoke-SyncBatch $broken 'failed views' 'views'
+    $broken = Get-BrokenViews
+}
+$connect = $null
+if ($failed.Count -gt 0) { ""Batches still failing: $(($failed | ForEach-Object { $_ + 1 }) -join ', ').""; exit 1 }
+if ($broken.Count -gt 0) { ""Views still failing: $($broken -join ', '). Run Sync Database: Full.""; exit 1 }
+""Synced in $([math]::Round($state.Total / 60, 1)) min.""
+";
+
     private static string List(IEnumerable<string> values) =>
         string.Join(",", values.Select(v => "'" + v.Replace("'", "''") + "'"));
 }

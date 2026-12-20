@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="D365FinOpsOnDockerTools.d6bdb4d6-9f1c-4b8d-9a7a-0a54b1d2f2a1" Version="0.5.1" Language="en-US" Publisher="D365FinOpsOnDockerTools contributors" />
+    <Identity Id="D365FinOpsOnDockerTools.d6bdb4d6-9f1c-4b8d-9a7a-0a54b1d2f2a1" Version="0.6.3" Language="en-US" Publisher="D365FinOpsOnDockerTools contributors" />
     <DisplayName>D365 FinOps on Docker Tools</DisplayName>
     <Description xml:space="preserve">Deploys what you build in Visual Studio to a Finance and Operations AOS running in Docker, with no setup.</Description>
     <License>LICENSE.txt</License>

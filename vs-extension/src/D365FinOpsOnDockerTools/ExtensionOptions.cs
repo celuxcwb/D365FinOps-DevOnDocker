@@ -26,6 +26,13 @@ public sealed class ExtensionOptions : DialogPage
     public bool DeployAfterBuild { get; set; } = true;
 
     [Category("Deploy")]
+    [DisplayName("Sync the database after each deploy")]
+    [Description("After a successful deploy, synchronize the tables and views of the deployed customizations that changed since the " +
+                 "database's last sync (a partial sync, much faster than a full one). Off: sync from Extensions > Dynamics 365 > Docker or the panel.")]
+    [DefaultValue(false)]
+    public bool SyncAfterDeploy { get; set; }
+
+    [Category("Deploy")]
     [DisplayName("AOS health timeout (minutes)")]
     [Description("How long a deploy, Restart AOS or Start waits for the AOS to answer before it reports a failure (a deploy then rolls back). " +
                  "Raise it on machines with little memory. 2 to 60; default 10.")]
@@ -80,6 +87,16 @@ internal static class Settings
 
     public static bool DeployAfterBuild => _page?.DeployAfterBuild ?? true;
     public static bool OpenOutputOnFailure => _page?.OpenOutputOnFailure ?? true;
+    public static bool SyncAfterDeploy => _page?.SyncAfterDeploy ?? false;
+
+    /// <summary>Changes the sync-after-deploy switch (panel) and saves it like the Options page does.</summary>
+    public static void SetSyncAfterDeploy(bool value)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (_page == null) return;
+        _page.SyncAfterDeploy = value;
+        _page.SaveSettingsToStorage();
+    }
 
     public static TimeSpan AosHealthTimeout => TimeSpan.FromMinutes(Math.Max(ExtensionOptions.MinHealthTimeoutMinutes,
         Math.Min(ExtensionOptions.MaxHealthTimeoutMinutes, _page?.AosHealthTimeoutMinutes ?? 10)));

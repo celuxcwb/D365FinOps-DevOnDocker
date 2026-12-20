@@ -1,4 +1,4 @@
-﻿# D365FinOpsOnDockerTools
+# D365FinOpsOnDockerTools
 
 Visual Studio 2022 extension for the D365FO container helper. Build in Visual Studio as usual; the extension publishes what you built to the Finance and Operations AOS running in Docker, without restarting the container. There is nothing to set up.
 
@@ -6,7 +6,7 @@ The extension and the helper share one contract. The helper **creates** instance
 
 ## How it works
 
-1. **Build** a D365 project in Visual Studio. The extension notes which packages the build compiled and with which UDE (the one picked in *Extensions > Dynamics 365 > Configure metadata*).
+1. **Build** a D365 project in Visual Studio, or models with *Extensions > Dynamics 365 > Build models* (no solution needed). The extension notes which packages the build compiled and with which UDE (the one picked in *Extensions > Dynamics 365 > Configure metadata*). *Build models* compiles in a long-lived `xppcAgent` process and raises no build event, so the extension watches the `BuildModelResult.log` it writes in each package: once the UDE's compiler has been idle for about 20 seconds after the last new one (so several packages make one deploy), each package whose log reports `Errors: 0` and whose assembly was written since its previous log is recorded. A package with errors is not, nor a run while a compiler of another platform was working.
 2. **Deploy** happens right after a successful build (on by default), or with *Deploy to Docker* on the project or solution right-click menu, *Extensions > Dynamics 365 > Docker* or the panel.
 3. **Follow it** in the status bar. Details go to the *D365 FinOps on Docker* pane of the Output window, which opens by itself only when something fails.
 
@@ -28,7 +28,7 @@ A package is deployed only when the instance does not run its newest build yet, 
 
 ## The D365 Docker panel
 
-*Extensions > Dynamics 365 > Docker > D365 Docker Panel* (also *View > Other Windows*) opens as a tab next to the Output window. Like Visual Studio's own tool windows it has:
+*Extensions > Dynamics 365 > Docker > D365 Docker Panel* (also *View > Other Windows > D365 Docker Panel*) opens as a tab next to the Output window. The same menu has *Open https://&lt;host&gt;:&lt;port&gt;/ in Browser*, which opens the environment the builds go to. Like Visual Studio's own tool windows it has:
 
 - **A toolbar:** *Start*, *Stop*, *Restart AOS*, *Deploy* (with the number of packages waiting), refresh and open in the browser. Buttons that do not apply are greyed out, and their tooltip says why.
 - **One line saying where builds go:** the container (a list when several fit the UDE), its state and the UDE with its versions. Under it, the last thing that happened.
@@ -39,7 +39,7 @@ A package is deployed only when the instance does not run its newest build yet, 
     - *Database*: the host SQL Server and its service state (with *Start SQL Server*), the database, the database it was copied from (Microsoft's Empty Data when none was given) and the SQL login.
     - *Address and certificate*: the address, whether the host name points to this machine (with *Add to hosts file*), and whether the certificate is trusted (with *Trust*, for your Windows user only, as the helper's `Register-D365FoTls.ps1`).
     - *Versions and folders*, and **Run Batch in this container**. Off frees about 1.5 GB and makes AOS restarts faster, but batch jobs do not run. The choice is kept per instance, so it can be set while the container is stopped: it is applied at once when the container runs, otherwise when *Start* starts it. Turning Batch on takes a few minutes while it loads the metadata; the AOS keeps running.
-  - *Build & deploy*: deploy after each build, *Clean full build and deploy*, and the link to the options.
+  - *Build & deploy*: deploy after each build, *Clean full build and deploy*, database sync (see below) and the link to the options.
   - *Logs*: what the extension did, and *Container logs* (the last 200 lines of `docker logs`).
 
 ## Options
@@ -47,6 +47,7 @@ A package is deployed only when the instance does not run its newest build yet, 
 *Tools > Options > D365 FinOps on Docker > General*:
 
 - **Deploy after each successful build** (on). The same switch as the panel's check box and *Extensions > Dynamics 365 > Docker*. One setting for every UDE (before 0.2.1 it was kept per UDE).
+- **Sync the database after each deploy** (off). After a successful deploy, a partial sync of the changed customizations. The same switch as the panel's check box.
 - **AOS health timeout (minutes)** (10). How long deploy, *Restart AOS* and *Start* wait for the AOS before reporting a failure; a deploy then rolls back.
 - **Open the Output window when an operation fails** (on).
 - **Helper root folder** (empty). Empty uses `D365FO_ROOT`, as the helper does, else `C:\D365Finops`.
@@ -92,7 +93,17 @@ With `D365_PACKAGES_SOURCE` the instance needs no hard-link snapshot of the Pack
 6. **Start:** the pool and Batch are started, and the deploy waits for the helper's health check.
 7. **Rollback:** on failure, the folders are renamed back and the AOS is restarted.
 
-A build that finishes while a deploy runs is deployed right after it. New tables or fields still need a database sync; that step is not automated yet.
+A build that finishes while a deploy runs is deployed right after it.
+
+## Database sync
+
+New tables, fields and views reach the database with a sync. *Extensions > Dynamics 365 > Docker* and the panel's *Build & deploy* tab offer three:
+
+- **Changed customizations:** the tables and views of the deployed custom packages whose source changed since this database's last sync by the extension. Usually a few objects, so minutes. The first time it covers every customization.
+- **All customizations:** every table and view of the deployed custom packages. On a database that never had them this is slower than a full sync (measured: 65 minutes for 2,047 objects), so above 300 objects the extension offers the full sync instead; an automatic sync after a deploy skips such a list and says so.
+- **Full:** the whole application, 20 to 45 minutes. It asks first. Afterwards every deployed customization counts as synced, so the next *Changed* sync is small. Needed after a platform update, or when tables or views were removed: a partial sync leaves removed objects in the database (the extension warns about them).
+
+The partial syncs use `SyncEngine.exe -syncmode=partiallist` with the container's own engine, the one Visual Studio uses. The list is built from the packages' source in the UDE model store: tables, views, data entities and their staging tables; an extension (`CustTable.MyExtension`) lists its base object, which then gets the extension's fields. Tables (and extended and staging tables) come first, then views, then data entities, because a long list runs in batches that fit SyncEngine's command line and a view must find what it selects from; a batch that still fails runs once more after the others. SyncEngine can report success although standard views failed (a view that selects a field an extension adds to a table of a later batch); the extension checks those views in the database at the end, syncs the ones still missing or out of date, and fails with a request for a full sync if they still fail. Each batch costs a few fixed minutes. The list is handed to the container through the instance's mounted logs folder (`instance\logs\DbSync`, where the SyncEngine logs also go). The AOS pool and Batch are stopped during the sync and started again afterwards. Only an isolated `D365Exp_*` database is synced, with the login the container already holds; the extension never reads it. What was synced is kept in `C:\D365Finops\Environments\dbsync\<instance>.json`.
 
 ## Installing
 

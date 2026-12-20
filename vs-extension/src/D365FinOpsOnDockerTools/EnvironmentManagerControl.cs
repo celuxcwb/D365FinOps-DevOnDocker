@@ -67,6 +67,8 @@ internal sealed class EnvironmentManagerControl : UserControl
 
     // Build & deploy tab
     private readonly CheckBox _deployAfterBuild = new() { Content = "Deploy automatically after each successful build" };
+    private readonly CheckBox _syncAfterDeploy = new() { Content = "Sync the changed customizations after each deploy" };
+    private readonly TextBlock _lastSync = new() { Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
 
     // Logs tab
     private readonly TextBox _log = new()
@@ -228,6 +230,32 @@ internal sealed class EnvironmentManagerControl : UserControl
         _busySensitive.Add(clean);
         panel.Children.Add(clean);
 
+        panel.Children.Add(Heading("Database sync"));
+        panel.Children.Add(Note("New tables, fields and views reach the database with a sync. Changed customizations syncs only the deployed " +
+                                "tables and views that changed since this database's last sync (an extension syncs its base object): usually minutes. " +
+                                "A full sync covers the whole application (20 to 45 minutes); it is needed after a platform update or when objects were removed."));
+        Themed(_syncAfterDeploy, VsResourceKeys.CheckBoxStyleKey);
+        _syncAfterDeploy.ToolTip = "After a successful deploy, sync the changed customizations. Same setting as Tools > Options > D365 FinOps on Docker.";
+        _syncAfterDeploy.Click += (_, _) => { ThreadHelper.ThrowIfNotOnUIThread(); Settings.SetSyncAfterDeploy(_syncAfterDeploy.IsChecked == true); };
+        _syncAfterDeploy.Margin = new Thickness(0, 4, 0, 0);
+        panel.Children.Add(_syncAfterDeploy);
+        var syncRow = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var (label, run) in new (string, Func<Task>)[]
+                 {
+                     ("Sync changed customizations", () => DeploymentRunner.SyncDatabaseAsync(SyncScope.Changed)),
+                     ("Sync all customizations", () => DeploymentRunner.SyncDatabaseAsync(SyncScope.AllCustom)),
+                     ("Full sync...", DockerCommands.FullSyncAsync)
+                 })
+        {
+            var button = new Button { Content = label, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4) };
+            Themed(button, VsResourceKeys.ButtonStyleKey);
+            button.Click += (_, _) => SafeFireAndForget.Run(run, "Database sync");
+            _busySensitive.Add(button);
+            syncRow.Children.Add(button);
+        }
+        panel.Children.Add(syncRow);
+        panel.Children.Add(_lastSync);
+
         panel.Children.Add(Heading("More settings"));
         panel.Children.Add(Link("Tools > Options > D365 FinOps on Docker", () => SafeFireAndForget.Run(async () =>
         {
@@ -341,6 +369,8 @@ internal sealed class EnvironmentManagerControl : UserControl
         ShowDetails(snapshot, environment, instance);
         ShowBatch(snapshot, environment, instance);
         _deployAfterBuild.IsChecked = Settings.DeployAfterBuild;
+        _syncAfterDeploy.IsChecked = Settings.SyncAfterDeploy;
+        _lastSync.Text = instance == null ? string.Empty : $"Last sync of '{instance.Name}' by this extension: {SyncStateStore.LastSyncText(instance)}";
         _busySensitive.RemoveAll(element => element.Parent == null); // links of the previous refresh
     }
 

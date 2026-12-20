@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -137,8 +137,20 @@ internal static class DeploymentRunner
         var plans = DeployPlanner.Plan(env.Config, env.Instance, packages).Where(p => p.State == PackageState.ReadyToDeploy).ToList();
         if (plans.Count == 0) return Outcome.Succeeded;
         log($"Deploying the clean build of {string.Join(", ", plans.Select(p => p.Name))} to '{env.Instance.Name}'...");
-        return Result(await new ModelDeploymentService().DeployAsync(env.Config, env.Instance, plans, log, ct).ConfigureAwait(false));
+        return await SyncAfterDeployAsync(Result(await new ModelDeploymentService().DeployAsync(env.Config, env.Instance, plans, log, ct).ConfigureAwait(false)), env, log, ct).ConfigureAwait(false);
     }, recordDeployment: true, needsInstance: false);
+
+    /// <summary>Synchronizes the instance database: changed customizations, all customizations, or everything.</summary>
+    public static Task SyncDatabaseAsync(SyncScope scope) => RunAsync($"Database sync ({DatabaseSync.Describe(scope)})", async (env, log, ct) =>
+        Result(await new DatabaseSync().SyncAsync(env.Config, env.Instance!, scope, log, ct, DockerCommands.AskLargeSyncAsync).ConfigureAwait(false)));
+
+    /// <summary>After a deploy that succeeded, when Tools &gt; Options asks for it: a partial sync of what changed.</summary>
+    private static async Task<Outcome> SyncAfterDeployAsync(Outcome deployed, ActiveEnvironment env, Action<string> log, CancellationToken ct)
+    {
+        if (deployed != Outcome.Succeeded || !Settings.SyncAfterDeploy || env.Instance == null) return deployed;
+        log("Synchronizing the database with the changed customizations (Sync the database after each deploy is on)...");
+        return Result(await new DatabaseSync().SyncAsync(env.Config, env.Instance, SyncScope.Changed, log, ct).ConfigureAwait(false));
+    }
 
     public static Task ShowLogsAsync() => ShowLogsAsync(openOutputWindow: true);
 
@@ -176,7 +188,7 @@ internal static class DeploymentRunner
             }
 
             log($"Deploying {string.Join(", ", ready.Select(p => p.Name))} to '{instance.Name}'. The AOS restarts; this takes a few minutes.");
-            return Result(await new ModelDeploymentService().DeployAsync(env.Config, instance, ready, log, ct).ConfigureAwait(false));
+            return await SyncAfterDeployAsync(Result(await new ModelDeploymentService().DeployAsync(env.Config, instance, ready, log, ct).ConfigureAwait(false)), env, log, ct).ConfigureAwait(false);
         }, recordDeployment: true);
 
     private static Outcome Result(bool succeeded) => succeeded ? Outcome.Succeeded : Outcome.Failed;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
@@ -26,6 +27,16 @@ internal sealed class VisualStudioBuildEventCoordinator
     /// <summary>Raised (on any thread) after a build was recorded, so open views can refresh.</summary>
     public static event Action? BuildRecorded;
 
+    private static int _solutionBuilds;
+    private static long _lastSolutionBuildTicks;
+
+    /// <summary>
+    /// True while a solution build runs, or ran since <paramref name="sinceUtc"/>: its compiler runs are
+    /// recorded here, so <see cref="BuildModelsWatcher"/> leaves them alone.
+    /// </summary>
+    public static bool SolutionBuildSince(DateTime sinceUtc) =>
+        Volatile.Read(ref _solutionBuilds) > 0 || new DateTime(Interlocked.Read(ref _lastSolutionBuildTicks), DateTimeKind.Utc) >= sinceUtc;
+
     public VisualStudioBuildEventCoordinator(AsyncPackage package)
     {
         _package = package;
@@ -46,11 +57,15 @@ internal sealed class VisualStudioBuildEventCoordinator
         // A little slack: file times and the clock are not read at the same instant.
         _buildStartedUtc = DateTime.UtcNow.AddSeconds(-2);
         _udeAtStart = VisualStudioUde.CurrentConfigPath();
+        Interlocked.Exchange(ref _solutionBuilds, 1);
+        Interlocked.Exchange(ref _lastSolutionBuildTicks, DateTime.UtcNow.Ticks);
     }
 
     private void OnBuildDone(vsBuildScope scope, vsBuildAction action)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        Interlocked.Exchange(ref _lastSolutionBuildTicks, DateTime.UtcNow.Ticks);
+        Interlocked.Exchange(ref _solutionBuilds, 0);
         if (action != vsBuildAction.vsBuildActionBuild && action != vsBuildAction.vsBuildActionRebuildAll) return;
 
         var dte = Package.GetGlobalService(typeof(DTE)) as DTE2;
@@ -76,9 +91,14 @@ internal sealed class VisualStudioBuildEventCoordinator
         var notes = new List<string>();
         var built = VisualStudioBuildRecorder.Record(config, started, rebuildAll, notes);
         notes.ForEach(DeploymentRunner.Notify);
-        if (built.Count == 0) return;
+        Recorded(config, built, string.Empty);
+    }
 
-        DeploymentRunner.Notify($"Built {string.Join(", ", built)} with {config.EnvironmentName} {config.ApplicationVersion} (platform {config.PlatformVersion}).");
+    /// <summary>After a recorded build (solution build or Build models): refresh views and deploy it.</summary>
+    public static void Recorded(XppConfigInfo config, List<string> built, string how)
+    {
+        if (built.Count == 0) return;
+        DeploymentRunner.Notify($"Built {string.Join(", ", built)}{how} with {config.EnvironmentName} {config.ApplicationVersion} (platform {config.PlatformVersion}).");
         BuildRecorded?.Invoke();
 
         var environment = ActiveEnvironment.Resolve(needsInstance: false, out _);
