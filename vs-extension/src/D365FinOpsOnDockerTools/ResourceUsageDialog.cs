@@ -117,7 +117,7 @@ internal sealed class AboutDialog : DialogWindow
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         Title = "About - D365 FinOps on Docker";
-        Width = 520;
+        Width = 600;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -125,7 +125,16 @@ internal sealed class AboutDialog : DialogWindow
         SetResourceReference(BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
         SetResourceReference(ForegroundProperty, EnvironmentColors.ToolWindowTextBrushKey);
 
-        var panel = new StackPanel { Margin = new Thickness(16) };
+        var panel = new StackPanel();
+        var outer = new DockPanel { Margin = new Thickness(16) };
+        if (Logo() is { } logo)
+        {
+            var image = new System.Windows.Controls.Image { Source = logo, Width = 72, Height = 72, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 14, 0) };
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.HighQuality);
+            DockPanel.SetDock(image, Dock.Left);
+            outer.Children.Add(image);
+        }
+        outer.Children.Add(panel);
         panel.Children.Add(new TextBlock { Text = AboutInfo.Product, FontSize = 18, FontWeight = FontWeights.SemiBold });
         panel.Children.Add(new TextBlock { Text = "Version " + AboutInfo.Version, Opacity = 0.75, Margin = new Thickness(0, 2, 0, 10) });
         panel.Children.Add(new TextBlock { Text = AboutInfo.Summary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
@@ -139,7 +148,21 @@ internal sealed class AboutDialog : DialogWindow
         var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 86, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         close.SetResourceReference(StyleProperty, VsResourceKeys.ButtonStyleKey);
         panel.Children.Add(close);
-        Content = panel;
+        Content = outer;
+    }
+
+    /// <summary>The 128 px project logo embedded in the extension; null if it cannot be read.</summary>
+    private static System.Windows.Media.ImageSource? Logo()
+    {
+        using var stream = typeof(AboutDialog).Assembly.GetManifestResourceStream("D365FinOpsOnDockerTools.logo.png");
+        if (stream == null) return null;
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 
     public static void ShowWindow()

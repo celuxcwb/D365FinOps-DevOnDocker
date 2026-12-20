@@ -46,8 +46,10 @@ internal sealed class DatabaseSync
     /// Above this many objects a partial sync is usually slower than a full one: measured, about 25 minutes per
     /// batch of 900 tables plus a few fixed minutes per batch (2,047 objects: 65 minutes), against 21 to 25 minutes
     /// for a full sync of the whole application with those customizations (measured with SyncEngine 7.0.30779).
+    /// That is about 1.7 seconds per object plus ~4 fixed minutes, so the two meet near 550-600 objects; 500 keeps
+    /// a margin.
     /// </summary>
-    public const int LargeList = 300;
+    public const int LargeList = 500;
     private static readonly TimeSpan ExecTimeout = TimeSpan.FromMinutes(3);
     private readonly DockerRuntimeService _docker = new();
 

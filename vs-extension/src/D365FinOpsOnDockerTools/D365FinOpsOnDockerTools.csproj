@@ -56,6 +56,10 @@
     <Content Include="LICENSE.txt">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
+    <!-- Project logo for the About window (same file as the tray's Assets\logo.png). -->
+    <EmbeddedResource Include="Resources\logo.png">
+      <LogicalName>D365FinOpsOnDockerTools.logo.png</LogicalName>
+    </EmbeddedResource>
     <VSCTCompile Include="Commands.vsct">
       <ResourceName>Menus.ctmenu</ResourceName>
     </VSCTCompile>
