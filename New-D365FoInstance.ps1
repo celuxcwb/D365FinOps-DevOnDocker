@@ -39,11 +39,27 @@ param(
 #   -> secrets -> custom models -> instance -> container -> database sync -> health.
 # Every step is printed with its number and duration, written to <instance>\instance\status.json and
 # appended to the action history (<root>\history.jsonl and <instance>\instance\history.jsonl).
+# Resume: run the same command again after a failure or interruption. Steps whose result is recorded in
+# <instance>\instance\checkpoint.json and still matches (database copy, compiled models, WebRoot, container) are
+# reused; a half-finished database copy is dropped and copied again; an existing container created with the same
+# settings is started instead of replaced. -ReplaceContainer still forces a new container.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $tools = Join-Path $PSScriptRoot 'tools'
 $runtime = Join-Path $PSScriptRoot 'runtime'
 . (Join-Path $tools 'D365Fo.Common.ps1')
+. (Join-Path $tools 'D365Fo.Checkpoint.ps1')
+
+# Stops a container that is being resumed before one of its mounted folders (models, WebRoot) is rebuilt: files in use
+# by the AOS cannot be deleted. Step 8 starts it again.
+function Stop-ResumedContainer {
+    if ($containerAction -ne 'reuse') { return }
+    if (((Invoke-D365Native docker @('inspect', $container, '--format', '{{.State.Running}}')).Output -join '').Trim() -eq 'true') {
+        Write-D365Info "Stopping $container to update its mounted folders"
+        & docker stop -t 60 $container | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not stop $container." }
+    }
+}
 $root = Get-D365Root
 $config = Get-D365Config
 if (-not $Hostname) { $Hostname = $config.hostname }
@@ -88,15 +104,43 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $inst 'instance') | Out-Null
     Add-D365HistoryPath (Join-Path $inst 'instance\history.jsonl')
     $global:D365Run.status = Join-Path $inst 'instance\status.json'
-    Complete-D365Step ("application {0} ({1}, {2}), platform {3}{4}" -f $v.Application, $v.AppVersion, $v.PlatformUpdate, $v.Platform,
-        $(if ($v.XppConfig) { "; active UDE $($v.XppConfig)" })) $v
 
-    $existing = (& docker ps -a --filter "name=^/$container$" --format '{{.ID}}')
-    # Fail fast, before the long steps; step 8 does the actual replacement.
-    if ($existing -and -not $ReplaceContainer) { throw "Container $container already exists. Pass -ReplaceContainer to recreate it (no data is lost), or choose another -Name." }
-    # The container being replaced already publishes this port: Docker's NAT then holds a one-port exclusion
-    # (start = end = port) and a listener on it. Both are ours and go away when step 8 removes the container.
-    $ownPort = $existing -and $ReplaceContainer -and ((& docker port $container 2>$null) -match ":$HttpsPort$")
+    # What an existing container must have been created with to be resumed instead of replaced. Batch is left out:
+    # it can be changed on an existing container (tools\Set-D365FoBatch.ps1).
+    $cpPath = Join-Path $inst 'instance\checkpoint.json'
+    $cp = Read-D365Checkpoint $cpPath
+    $containerInputs = [ordered]@{
+        application = $v.Application; platform = $v.Platform; imageId = $imageId; hostname = $Hostname; httpsPort = $HttpsPort
+        database = $Database; sqlLogin = $SqlLogin; secretsRoot = $SecretsRoot; customModels = @($CustomModels)
+        aadTenantId = $config.aadTenantId; aadApplicationId = $config.aadApplicationId; adminPrincipal = $config.adminPrincipal
+    }
+    $existing = ((& docker ps -a --filter "name=^/$container$" --format '{{.ID}}') -join '').Trim()
+    $cpContainer = $cp.steps['container']
+    $containerAction = 'create'
+    if ($existing) {
+        $sameContainer = $cpContainer -and $cpContainer.id -and $cpContainer.id.StartsWith($existing)
+        if ($ReplaceContainer) { $containerAction = 'replace' }
+        elseif ($sameContainer -and $cpContainer.fingerprint -eq (Get-D365Fingerprint $containerInputs)) { $containerAction = 'reuse' }
+        else {
+            # Fail fast, before the long steps.
+            $why = if ($sameContainer) { 'it was created with other settings: ' + ((Compare-D365Inputs $cpContainer.inputs $containerInputs) -join '; ') }
+                   else { 'no checkpoint of this command records it' }
+            throw "Container $container already exists and cannot be resumed ($why). Pass -ReplaceContainer to recreate it (no data is lost), or choose another -Name."
+        }
+    }
+    $done = @('database', 'models', 'webroot', 'sync' | Where-Object { $cp.steps[$_] -and $cp.steps[$_].PSObject.Properties['completed'] -and $cp.steps[$_].completed })
+    $resumeNote = if ($done -or $containerAction -eq 'reuse') {
+        "; resuming (checkpoint: $(if ($done) { $done -join ', ' } else { 'no finished step' }); container: $containerAction)"
+    }
+    Complete-D365Step ("application {0} ({1}, {2}), platform {3}{4}{5}" -f $v.Application, $v.AppVersion, $v.PlatformUpdate, $v.Platform,
+        $(if ($v.XppConfig) { "; active UDE $($v.XppConfig)" }), $resumeNote) $v
+    if ($containerAction -eq 'reuse' -and $PSBoundParameters.ContainsKey('Batch')) {
+        Write-D365Info "-Batch does not change a resumed container; use tools\Set-D365FoBatch.ps1 -Name $Name -State $Batch"
+    }
+
+    # The container being replaced or resumed already publishes this port: Docker's NAT then holds a one-port
+    # exclusion (start = end = port) and a listener on it. Both are ours.
+    $ownPort = $existing -and $containerAction -ne 'create' -and ((& docker port $container 2>$null) -match ":$HttpsPort$")
     foreach ($line in (& netsh.exe int ipv4 show excludedportrange protocol=tcp)) {
         if ($line -match '^\s*(\d+)\s+(\d+)' -and $HttpsPort -ge [int]$Matches[1] -and $HttpsPort -le [int]$Matches[2]) {
             if ($ownPort -and [int]$Matches[1] -eq $HttpsPort -and [int]$Matches[2] -eq $HttpsPort) { continue }
@@ -115,8 +159,23 @@ try {
 
     # ---------------------------------------------------------------- 4
     Write-D365Step "Database $Database"
-    $exists = & sqlcmd -S localhost -E -b -h -1 -W -Q "SET NOCOUNT ON; select count(*) from sys.databases where name = N'$Database'"
-    if ([int]($exists | Select-Object -First 1) -eq 0) {
+    # Whole output first: Select-Object -First in the pipeline would stop sqlcmd early and leave exit code -1.
+    $dbStateOut = @(& sqlcmd -S localhost -E -b -h -1 -W -Q "SET NOCOUNT ON; select state_desc from sys.databases where name = N'$Database'")
+    if ($LASTEXITCODE -ne 0) { throw "Could not query SQL Server for ${Database}: $($dbStateOut -join ' ')" }
+    $dbState = "$($dbStateOut | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1)".Trim()
+    # A copy started by an earlier run of this command and not recorded as finished.
+    $cpDb = $cp.steps['database']
+    $unfinishedCopy = $cpDb -and $cpDb.database -eq $Database -and -not $cpDb.completed
+    if ($dbState -and $unfinishedCopy -and $dbState -ne 'ONLINE') {
+        # Interrupted restore (RESTORING, RECOVERY_PENDING...): only this command's own D365Exp_* copy is dropped.
+        if ($Database -notmatch '^D365Exp_[A-Za-z0-9_]+$') { throw "Database $Database is $dbState; refusing to drop a database outside D365Exp_*." }
+        Write-D365Info "Dropping $Database ($dbState): its copy by an earlier run did not finish"
+        & sqlcmd -S localhost -E -b -Q "DROP DATABASE [$Database]" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not drop the unfinished copy $Database." }
+        $dbState = ''
+    }
+    $applyBanner = $false
+    if (-not $dbState) {
         $origin = ''
         if (-not $SourceDatabase) {
             # Default: Microsoft's official empty database from the LCS Shared Asset Library (newest at or below this
@@ -126,19 +185,36 @@ try {
             $origin = $(if ($ms.Reused) { " (official $($ms.AppVersion) Empty Data, cached)" } else { " (official $($ms.AppVersion) Empty Data, downloaded {0:N0} MB)" -f ($ms.DownloadedBytes / 1MB) })
         }
         # The SQL login is mapped in step 5, once the secrets exist (with fresh secrets it does not exist yet).
+        $createdUtc = [DateTime]::UtcNow.ToString('o')
+        Save-D365Checkpoint $cpPath $cp 'database' ([ordered]@{ database = $Database; source = $SourceDatabase; createdUtc = $createdUtc; completed = $false })
         $db = & (Join-Path $tools 'Copy-D365FoDatabase.ps1') -Source $SourceDatabase -Target $Database
         $dbResult = "copied from $SourceDatabase$origin in $($db.Seconds)s"
-        # Only databases created by this run get the banner (an existing database keeps whatever it has).
-        if (-not $NoBanner) {
-            $bannerPath = @($Banner, $config.banner, (Join-Path $root 'branding\banner.png'), (Join-Path $PSScriptRoot 'assets\banner.png')) |
-                Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-            if ($Banner -and $bannerPath -ne $Banner) { throw "Banner image not found: $Banner" }
-            if ($bannerPath) {
-                $b = & (Join-Path $tools 'Set-D365FoBanner.ps1') -Database $Database -ImagePath $bannerPath
-                $dbResult += "; dashboard banner set ($([math]::Round($b.Bytes / 1KB)) KB $($b.Format))"
-            }
+        $applyBanner = $true
+    } elseif ($unfinishedCopy) {
+        # The restore finished but the run stopped before the rest of this step.
+        & sqlcmd -S localhost -E -b -Q "ALTER DATABASE [$Database] SET AUTO_CLOSE OFF WITH NO_WAIT" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not set AUTO_CLOSE OFF on $Database." }
+        $createdUtc = $cpDb.createdUtc
+        $dbResult = "copy by an earlier run finished"
+        $applyBanner = $true
+    } elseif ($dbState -ne 'ONLINE') {
+        throw "Database $Database is $dbState. Bring it online (SQL Server Management Studio), or drop it and run again to copy it afresh."
+    } else {
+        $createdUtc = if ($cpDb -and $cpDb.database -eq $Database) { $cpDb.createdUtc } else { '' }
+        $dbResult = 'already exists (reused)'
+    }
+    # Only databases created by this command get the banner (an existing database keeps whatever it has).
+    if ($applyBanner -and -not $NoBanner) {
+        $bannerPath = @($Banner, $config.banner, (Join-Path $root 'branding\banner.png'), (Join-Path $PSScriptRoot 'assets\banner.png')) |
+            Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+        if ($Banner -and $bannerPath -ne $Banner) { throw "Banner image not found: $Banner" }
+        if ($bannerPath) {
+            $b = & (Join-Path $tools 'Set-D365FoBanner.ps1') -Database $Database -ImagePath $bannerPath
+            $dbResult += "; dashboard banner set ($([math]::Round($b.Bytes / 1KB)) KB $($b.Format))"
         }
-    } else { $dbResult = 'already exists (reused)' }
+    }
+    $dbSource = if ($SourceDatabase) { $SourceDatabase } elseif ($cpDb -and $cpDb.database -eq $Database) { $cpDb.source } else { '' }
+    Save-D365Checkpoint $cpPath $cp 'database' ([ordered]@{ database = $Database; source = $dbSource; createdUtc = $createdUtc; completed = $true })
     $dbPlatform = (& sqlcmd -S localhost -E -b -h -1 -W -d $Database -Q "SET NOCOUNT ON; if object_id('SchemaVersion') is not null select top 1 BuildVersion from SchemaVersion" | Select-Object -First 1)
     Complete-D365Step "$dbResult; database platform $dbPlatform" @{ database = $Database; platform = $dbPlatform }
 
@@ -152,54 +228,140 @@ try {
 
     # ---------------------------------------------------------------- 6
     Write-D365Step 'Custom models'
+    # A container being replaced goes first: its AOS holds files in the folders rebuilt from here on.
+    if ($containerAction -eq 'replace') {
+        Write-D365Info "Removing the existing container $container (-ReplaceContainer)"
+        & docker rm -f $container | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove $container." }
+    }
     $models = Join-Path $inst 'models\active'
-    if (Test-Path -LiteralPath $models) { cmd /c rmdir /s /q "$models" }
-    New-Item -ItemType Directory -Force -Path $models | Out-Null
     $built = @()
+    $modelsKey = ''
     if ($CustomModels.Count -gt 0) {
         $sourceRoot = if ($ModelSourceRoot) { (Resolve-Path -LiteralPath $ModelSourceRoot).Path } else {
             (Get-Content (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Dynamics365\XPPConfig" -Filter "*___$($v.Application).json" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName -Raw | ConvertFrom-Json).ModelStoreFolder
         }
         if (-not $sourceRoot) { throw "No UDE ModelStoreFolder for $($v.Application); pass -ModelSourceRoot." }
-        foreach ($m in $CustomModels) {
-            Write-D365Info "Compiling $m from $sourceRoot"
-            $b = & (Join-Path $tools 'Invoke-D365FoModelBuild.ps1') -Module $m -SourceRoot $sourceRoot -UdePackages $v.UdePackages -Platform $v.Platform -BuildRoot (Join-Path $root "Build\$($v.Application)")
-            robocopy $b.Package (Join-Path $models $m) /E /MT:16 /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
-            if ($LASTEXITCODE -ge 8) { throw "Copy of $m failed." }
-            $global:LASTEXITCODE = 0
-            $built += [ordered]@{ module = $m; compileSeconds = $b.compileSeconds; errors = $b.errors; dllSha256 = $b.dllSha256 }
+        # Compiled models are reused when the source of every module is unchanged since the last successful build.
+        $modelInputs = [ordered]@{ application = $v.Application; platform = $v.Platform; sourceRoot = $sourceRoot; modules = @($CustomModels) }
+        foreach ($m in $CustomModels) { $modelInputs["source:$m"] = Get-D365FolderHash (Join-Path $sourceRoot $m) }
+        $modelsKey = Get-D365Fingerprint $modelInputs
+        $cpModels = $cp.steps['models']
+        $allPresent = -not ($CustomModels | Where-Object { -not (Get-ChildItem -LiteralPath (Join-Path $models $_) -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1) })
+        if ($cpModels -and $cpModels.completed -and $cpModels.key -eq $modelsKey -and $allPresent) {
+            $built = @($cpModels.built)
+            Complete-D365Step ("reused, source unchanged since compiled: " + ($CustomModels -join ', ')) $built
+        } else {
+            Stop-ResumedContainer
+            Save-D365Checkpoint $cpPath $cp 'models' $null
+            if (Test-Path -LiteralPath $models) { cmd /c rmdir /s /q "$models" }
+            New-Item -ItemType Directory -Force -Path $models | Out-Null
+            foreach ($m in $CustomModels) {
+                Write-D365Info "Compiling $m from $sourceRoot"
+                $b = & (Join-Path $tools 'Invoke-D365FoModelBuild.ps1') -Module $m -SourceRoot $sourceRoot -UdePackages $v.UdePackages -Platform $v.Platform -BuildRoot (Join-Path $root "Build\$($v.Application)")
+                robocopy $b.Package (Join-Path $models $m) /E /MT:16 /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
+                if ($LASTEXITCODE -ge 8) { throw "Copy of $m failed." }
+                $global:LASTEXITCODE = 0
+                $built += [ordered]@{ module = $m; compileSeconds = $b.compileSeconds; errors = $b.errors; dllSha256 = $b.dllSha256 }
+            }
+            Save-D365Checkpoint $cpPath $cp 'models' ([ordered]@{ key = $modelsKey; modules = @($CustomModels); built = $built; completed = $true })
+            Complete-D365Step (($built | ForEach-Object { "$($_.module) ($($_.compileSeconds)s, $($_.errors) errors)" }) -join ', ') $built
         }
-        Complete-D365Step (($built | ForEach-Object { "$($_.module) ($($_.compileSeconds)s, $($_.errors) errors)" }) -join ', ') $built
-    } else { Complete-D365Step 'none requested' -Skipped }
+    } else {
+        if (Get-ChildItem -LiteralPath $models -Force -ErrorAction SilentlyContinue | Select-Object -First 1) {
+            Stop-ResumedContainer
+            cmd /c rmdir /s /q "$models"
+        }
+        New-Item -ItemType Directory -Force -Path $models | Out-Null
+        Save-D365Checkpoint $cpPath $cp 'models' $null
+        Complete-D365Step 'none requested' -Skipped
+    }
 
     # ---------------------------------------------------------------- 7
     Write-D365Step 'Instance WebRoot and manifest'
     $webRoot = Join-Path $inst 'WebRoot'
-    if (Test-Path -LiteralPath $webRoot) { cmd /c rmdir /s /q "$webRoot" }
-    $w = & (Join-Path $runtime 'New-InstanceWebRoot.ps1') -Source $cache.WebRoot -Destination $webRoot
+    # The WebRoot is reused only when it was built from the same version cache and no other container has used it
+    # (a container rewrites its configuration files): resuming the container that used it, or before any container.
+    $webKey = Get-D365Fingerprint ([ordered]@{ application = $v.Application; platform = $v.Platform; cacheWebRoot = $cache.WebRoot })
+    $cpWeb = $cp.steps['webroot']
+    $webUsedBy = if ($cpWeb -and $cpWeb.PSObject.Properties['usedBy']) { $cpWeb.usedBy } else { '' }
+    $webReusable = $cpWeb -and $cpWeb.completed -and $cpWeb.key -eq $webKey -and $containerAction -ne 'replace' -and
+        (Test-Path -LiteralPath (Join-Path $webRoot 'bin\Microsoft.Dynamics.AX.Deployment.Setup.exe')) -and
+        (-not $webUsedBy -or ($containerAction -eq 'reuse' -and $cpContainer.id -eq $webUsedBy))
+    if ($webReusable) {
+        $webResult = 'reused (built from the same version cache)'
+    } else {
+        Stop-ResumedContainer
+        Save-D365Checkpoint $cpPath $cp 'webroot' $null
+        if (Test-Path -LiteralPath $webRoot) { cmd /c rmdir /s /q "$webRoot" }
+        $w = & (Join-Path $runtime 'New-InstanceWebRoot.ps1') -Source $cache.WebRoot -Destination $webRoot
+        Save-D365Checkpoint $cpPath $cp 'webroot' ([ordered]@{ key = $webKey; usedBy = ''; completed = $true })
+        $webResult = "$($w.HardLinks) hard links + $($w.PrivateCopies) private config copies"
+    }
     [ordered]@{
         schema = 1; application = $v.Application; platform = $v.Platform; appVersion = $v.AppVersion; platformUpdate = $v.PlatformUpdate
         cache = $cache.Root; lcsAsset = $cache.LcsAsset; packages = $cache.Packages; customModels = $built
         deploymentSetupSha256 = (Get-FileHash (Join-Path $webRoot 'bin\Microsoft.Dynamics.AX.Deployment.Setup.exe')).Hash
         createdUtc = [DateTime]::UtcNow.ToString('o')
     } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $inst 'bootstrap-manifest.json') -Encoding UTF8
-    Complete-D365Step "$($w.HardLinks) hard links + $($w.PrivateCopies) private config copies"
+    Complete-D365Step $webResult
 
     # ---------------------------------------------------------------- 8
     Write-D365Step "Container $container"
-    $existing = (& docker ps -a --filter "name=^/$container$" --format '{{.ID}}') -join ''
-    if ($existing) {
-        if (-not $ReplaceContainer) { throw "Container $container already exists. Pass -ReplaceContainer to recreate it (no data is lost), or start it with 'docker start $container'." }
-        Write-D365Info "Removing the existing container $container (-ReplaceContainer)"
-        & docker rm -f $container | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not remove $container." }
+    if ($containerAction -eq 'reuse') {
+        # Resume: the container was created by an earlier run with the same settings. Start it if needed and wait.
+        $state = ((Invoke-D365Native docker @('inspect', $container, '--format', '{{.State.Status}}')).Output -join '').Trim()
+        if ($state -ne 'running') {
+            Write-D365Info "Starting the existing container ($state)"
+            & docker start $container | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not start $container." }
+        }
+        $deadline = (Get-Date).AddSeconds(1800)
+        do {
+            $state = ((Invoke-D365Native docker @('inspect', $container, '--format', '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}')).Output -join '').Trim()
+            if ($state -match '^exited|^dead') {
+                & docker logs --tail 50 $container 2>&1 | ForEach-Object { Write-D365Info "$_" }
+                throw "Container $container stopped during initialization ($state). Run again with -ReplaceContainer to recreate it."
+            }
+            if ($state -eq 'running|healthy') { break }
+            Start-Sleep -Seconds 10
+        } while ((Get-Date) -lt $deadline)
+        if ($state -ne 'running|healthy') { throw "Container $container did not become healthy within 30 minutes ($state)." }
+        Complete-D365Step "resumed; healthy at https://${Hostname}:$HttpsPort/"
+    } else {
+        # A container replaced with -ReplaceContainer was removed in step 6; anything here now was created meanwhile.
+        if (((& docker ps -a --filter "name=^/$container$" --format '{{.ID}}') -join '')) { throw "Container $container was created by something else during this run." }
+        Save-D365Checkpoint $cpPath $cp 'container' $null
+        # The container mounts its runtime scripts read-only. They are mounted from a copy under <root>\runtime\<content
+        # hash>, never from the module or clone folder: updating or removing the module (versioned folders, possibly in a
+        # synced Documents folder) or pulling the repository must not change or break existing containers.
+        $runtimeHash = (Get-D365Fingerprint ([ordered]@{ files = ((Get-ChildItem -LiteralPath $runtime -File | Sort-Object Name |
+            ForEach-Object { "$($_.Name)|$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" }) -join "`n") })).Substring(0, 12)
+        $runtimeCopy = Join-Path $root "runtime\$runtimeHash"
+        if (-not (Test-Path -LiteralPath (Join-Path $runtimeCopy 'Start-DeployablePackageAos.ps1'))) {
+            $staging = "$runtimeCopy.tmp-$PID"
+            New-Item -ItemType Directory -Force -Path $staging | Out-Null
+            Copy-Item -Path (Join-Path $runtime '*') -Destination $staging -Recurse -Force
+            if (Test-Path -LiteralPath $runtimeCopy) { Remove-Item -LiteralPath $staging -Recurse -Force } else { Rename-Item -LiteralPath $staging -NewName (Split-Path $runtimeCopy -Leaf) }
+        }
+        Write-D365Info "Runtime scripts $runtimeHash ($runtimeCopy)"
+        try {
+            $start = & (Join-Path $runtimeCopy 'Start-DeployablePackageAos.ps1') -BootstrapDirectory $inst -SecretsDirectory (Join-Path $inst 'secrets') `
+                -Image $Image -Name $container -Hostname $Hostname -HttpsPort $HttpsPort -InstanceDirectory (Join-Path $inst 'instance') `
+                -AadTenantId $config.aadTenantId -AadTenantGuid $config.aadTenantGuid -AadApplicationId $config.aadApplicationId `
+                -AdminPrincipal $config.adminPrincipal -PackagesDirectory $cache.Packages -LinkFarm -ModelsDirectory $models -HealthTimeoutSeconds 1800 -DockerHost $env:DOCKER_HOST -Batch $Batch 6>&1 |
+                ForEach-Object { if ($_ -is [Management.Automation.InformationRecord]) { Write-D365Info ($_.ToString() -replace '^\S+\s+', '') } else { $_ } }
+        } finally {
+            # Recorded even when the container never became healthy, so the next run resumes it instead of asking for
+            # -ReplaceContainer (an Azurite or SQL hiccup at first start usually clears on a restart).
+            $newId = ((Invoke-D365Native docker @('inspect', $container, '--format', '{{.Id}}')).Output -join '').Trim()
+            if ($newId) {
+                Save-D365Checkpoint $cpPath $cp 'container' ([ordered]@{ id = $newId; fingerprint = (Get-D365Fingerprint $containerInputs); inputs = $containerInputs; completed = $true })
+                Save-D365Checkpoint $cpPath $cp 'webroot' ([ordered]@{ key = $webKey; usedBy = $newId; completed = $true })
+            }
+        }
+        Complete-D365Step "healthy at $($start.Url)"
     }
-    $start = & (Join-Path $runtime 'Start-DeployablePackageAos.ps1') -BootstrapDirectory $inst -SecretsDirectory (Join-Path $inst 'secrets') `
-        -Image $Image -Name $container -Hostname $Hostname -HttpsPort $HttpsPort -InstanceDirectory (Join-Path $inst 'instance') `
-        -AadTenantId $config.aadTenantId -AadTenantGuid $config.aadTenantGuid -AadApplicationId $config.aadApplicationId `
-        -AdminPrincipal $config.adminPrincipal -PackagesDirectory $cache.Packages -LinkFarm -ModelsDirectory $models -HealthTimeoutSeconds 1800 -DockerHost $env:DOCKER_HOST -Batch $Batch 6>&1 |
-        ForEach-Object { if ($_ -is [Management.Automation.InformationRecord]) { Write-D365Info ($_.ToString() -replace '^\S+\s+', '') } else { $_ } }
-    Complete-D365Step "healthy at $($start.Url)"
 
     # ---------------------------------------------------------------- 9
     Write-D365Step 'Database synchronization'
@@ -208,7 +370,12 @@ try {
     # stopped midway (lost connection, reboot) leaves the new platform behind. Its last log tells.
     $lastSyncLog = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     $lastSyncFailed = $lastSyncLog -and -not (Select-String -LiteralPath $lastSyncLog.FullName -Pattern 'Success: yes' -Quiet)
-    $needSync = switch ($Sync) { 'Always' { $true } 'Never' { $false } default { $dbPlatform -ne $v.Platform -or $built.Count -gt 0 -or $lastSyncFailed } }
+    # Custom models need one sync per (compiled source, database copy); a resumed run whose models and database were
+    # already synchronized skips it.
+    $syncKey = Get-D365Fingerprint ([ordered]@{ models = $modelsKey; database = $Database; databaseCreated = $createdUtc })
+    $cpSync = $cp.steps['sync']
+    $modelsNeedSync = $built.Count -gt 0 -and -not ($cpSync -and $cpSync.completed -and $cpSync.key -eq $syncKey)
+    $needSync = switch ($Sync) { 'Always' { $true } 'Never' { $false } default { $dbPlatform -ne $v.Platform -or $modelsNeedSync -or $lastSyncFailed } }
     if ($needSync -and $lastSyncFailed -and $Sync -ne 'Always') { Write-D365Info "The last sync did not finish ($($lastSyncLog.Name)): running it again." }
     if ($needSync) {
         # A full sync needs SQL Server to keep several GB of buffer pool. With little free RAM Windows trims it and the
@@ -245,6 +412,7 @@ try {
             Write-D365Info ("The sync failed with a transient error ({0}); running it once more." -f $(if ($reason) { $reason.Matches[0].Groups[1].Value } else { $log.Name }))
         }
         $dbPlatform = (& sqlcmd -S localhost -E -b -h -1 -W -d $Database -Q "SET NOCOUNT ON; select top 1 BuildVersion from SchemaVersion" | Select-Object -First 1)
+        Save-D365Checkpoint $cpPath $cp 'sync' ([ordered]@{ key = $syncKey; platform = $dbPlatform; log = $log.Name; completed = $true })
         Complete-D365Step "Success: yes; database platform $dbPlatform" @{ log = $log.Name }
     } else { Complete-D365Step "not needed (database already at $dbPlatform)" -Skipped }
 

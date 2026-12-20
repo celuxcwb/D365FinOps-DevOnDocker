@@ -109,6 +109,29 @@ prices and habits:
 The VM remains the right choice when you need a shared, always-on environment or a tier-2+ topology; the local
 container is for the individual developer's inner loop.
 
+## Install
+
+The helper is a PowerShell module, `D365FinOps.DevOnDocker` (Windows PowerShell 5.1). Its commands are the scripts
+of this repository, with the same parameters: `New-D365FoInstance`, `Test-D365FoPrerequisites`,
+`Install-D365FoPrerequisites`, `Install-D365FoVsExtension`, `Set-D365FoBatch`, `Register-D365FoTls` and the tools
+listed under [Other scripts](#other-scripts) (`Get-Command -Module D365FinOps.DevOnDocker`).
+
+From the PowerShell Gallery (not published yet; this is how it will install):
+
+```powershell
+Install-Module D365FinOps.DevOnDocker -Scope CurrentUser      # the first time Windows may ask to install the NuGet provider
+Test-D365FoPrerequisites
+Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses   # elevated, once
+New-D365FoInstance
+Install-D365FoVsExtension                                     # optional: Visual Studio 2022/2026, while it is closed
+```
+
+From a clone, either run the scripts directly (`.\New-D365FoInstance.ps1`, as below) or load the module:
+`Import-Module .\D365FinOps.DevOnDocker.psd1`. `build\Build-D365FoModule.ps1` builds the module folder and package.
+
+Updating the module does not touch existing instances: each container mounts its runtime scripts from a copy under
+`<root>\runtime\<hash>`, made when the container is created.
+
 ## Prerequisites
 
 Windows 11 Pro/Enterprise 24H2 or later, Docker (Windows containers), SQL Server Developer, Azure CLI and the UDE
@@ -145,6 +168,10 @@ per build or platform. The script prints each step with its number and duration,
 Useful options: `-Version 10.0.NNNN.NN` (another installed UDE build), `-ReplaceContainer` (recreate the container,
 e.g. to change `-Hostname`/`-HttpsPort`; no data lives in it), `-SecretsRoot`/`-SqlLogin` (separate certificates
 and SQL login), `-Sync Never`, `-Batch Disabled` (lighter and faster, no batch jobs: [docs/performance.md](docs/performance.md)).
+
+If a run stops midway (an error, a reboot, SQL Server or Docker stopped), run the same command again: it resumes from
+a per-instance checkpoint and reuses the database, compiled models, WebRoot and container that are still valid
+([docs/troubleshooting.md](docs/troubleshooting.md#a-run-stopped-midway-error-reboot-sql-server-or-docker-stopped)).
 
 ## Visual Studio extension
 
@@ -220,7 +247,9 @@ Cache\<build>\cache.json         source asset, bytes downloaded/reused, stage ti
 Secrets\                         host-level secrets (ACL: current user, SYSTEM, Administrators)
 Build\<build>\                   custom model builds and compiler logs
 Instances\<name>\                WebRoot, secrets, models\active, bootstrap-manifest.json
-Instances\<name>\instance\       deployment.json, status.json, history.jsonl, logs\
+Instances\<name>\instance\       deployment.json, status.json, history.jsonl, checkpoint.json (resume), logs\
+runtime\<hash>\                  runtime scripts mounted into containers (one immutable copy per content hash)
+module-build\<version>\          output of build\Build-D365FoModule.ps1
 ```
 
 `status.json` holds the current step of a running command (for a tray or IDE). `history.jsonl` lines look like

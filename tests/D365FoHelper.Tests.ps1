@@ -125,6 +125,80 @@ Describe 'Run status and history' {
     Remove-Item $dir -Recurse -Force
 }
 
+Describe 'Resume checkpoints' {
+    . (Join-Path $tools 'D365Fo.Checkpoint.ps1')
+    $dir = New-TestDir 'checkpoint'
+    $path = "$dir\instance\checkpoint.json"
+
+    It 'starts empty, saves steps and reads them back after a restart' {
+        $cp = Read-D365Checkpoint $path
+        $cp.steps.Count | Should Be 0
+        $inputs = [ordered]@{ httpsPort = 23450; customModels = @('A', 'B') }
+        Save-D365Checkpoint $path $cp 'container' ([ordered]@{ id = 'abc123'; inputs = $inputs; completed = $true })
+        Save-D365Checkpoint $path $cp 'models' ([ordered]@{ key = 'k'; built = @([ordered]@{ module = 'A' }); completed = $true })
+        $again = Read-D365Checkpoint $path
+        $again.steps['container'].id | Should Be 'abc123'
+        $again.steps['models'].built[0].module | Should Be 'A'
+        @(Get-ChildItem $dir -Recurse -Filter '*.tmp').Count | Should Be 0
+    }
+    It 'forgets a step saved without data' {
+        $cp = Read-D365Checkpoint $path
+        Save-D365Checkpoint $path $cp 'models' $null
+        (Read-D365Checkpoint $path).steps.Contains('models') | Should Be $false
+    }
+    It 'ignores an unreadable file' {
+        'not json' | Set-Content $path
+        (Read-D365Checkpoint $path 3>$null).steps.Count | Should Be 0
+    }
+    It 'fingerprints inputs regardless of key order and names what changed' {
+        $a = [ordered]@{ hostname = 'h'; httpsPort = 1; customModels = @('A') }
+        $b = [ordered]@{ customModels = @('A'); httpsPort = 1; hostname = 'h' }
+        Get-D365Fingerprint $a | Should Be (Get-D365Fingerprint $b)
+        $b.httpsPort = 2
+        Get-D365Fingerprint $a | Should Not Be (Get-D365Fingerprint $b)
+        $recorded = [pscustomobject]@{ hostname = 'h'; httpsPort = 1; customModels = @('A') }
+        @(Compare-D365Inputs $recorded $b) | Should Be @('httpsPort 1 -> 2')
+    }
+    It 'changes the folder hash when a file is added or edited, not when nothing changes' {
+        New-Item -ItemType Directory -Path "$dir\src\Sub" -Force | Out-Null
+        'x' | Set-Content "$dir\src\Sub\a.xml"
+        $h1 = Get-D365FolderHash "$dir\src"
+        Get-D365FolderHash "$dir\src" | Should Be $h1
+        'y' | Set-Content "$dir\src\b.xml"
+        $h2 = Get-D365FolderHash "$dir\src"
+        $h2 | Should Not Be $h1
+        (Get-Item "$dir\src\Sub\a.xml").LastWriteTimeUtc = (Get-Date).AddMinutes(-5).ToUniversalTime()
+        Get-D365FolderHash "$dir\src" | Should Not Be $h2
+        Get-D365FolderHash "$dir\missing" | Should Be ''
+    }
+    Remove-Item $dir -Recurse -Force
+}
+
+Describe 'PowerShell module' {
+    $psd1 = Join-Path $root 'D365FinOps.DevOnDocker.psd1'
+    It 'has a valid manifest that PowerShellGet 1.0 can install (no Prerelease tag)' {
+        $m = Test-ModuleManifest $psd1
+        $m.Version.Major | Should Be 0
+        $m.PrivateData.PSData.ContainsKey('Prerelease') | Should Be $false
+    }
+    It 'exports every manifest function, each with the parameters of its script' {
+        $out = powershell.exe -NoProfile -Command "Import-Module '$psd1' -ErrorAction Stop; `$mod = Get-Module D365FinOps.DevOnDocker; foreach (`$c in Get-Command -Module D365FinOps.DevOnDocker) { if (`$c.Name -eq 'Get-D365FoHelperPath') { continue }; `$s = `$mod.Invoke({ param(`$n) `$commands[`$n][0] }, `$c.Name); `$sp = (Get-Command (Join-Path `$mod.ModuleBase `$s)).Parameters.Keys | Sort-Object; if (Compare-Object `$sp (`$c.Parameters.Keys | Sort-Object)) { 'MISMATCH ' + `$c.Name } else { 'OK ' + `$c.Name } }"
+        $LASTEXITCODE | Should Be 0
+        @($out | Where-Object { $_ -like 'MISMATCH*' }).Count | Should Be 0
+        $expected = @((Test-ModuleManifest $psd1).ExportedFunctions.Keys | Where-Object { $_ -ne 'Get-D365FoHelperPath' } | Sort-Object)
+        @($out | ForEach-Object { $_ -replace '^OK ', '' } | Sort-Object) -join ',' | Should Be ($expected -join ',')
+    }
+    It 'builds a module folder without docs, tests, the extension source or local files' {
+        $out = Join-Path (Get-D365Root) "_tests\module-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+        $b = & (Join-Path $root 'build\Build-D365FoModule.ps1') -OutputDirectory $out
+        Test-Path (Join-Path $b.Module 'runtime\Initialize-AosRuntime.ps1') | Should Be $true
+        Test-Path (Join-Path $b.Module 'images\base\Dockerfile') | Should Be $true
+        @(Get-ChildItem $b.Module -Directory | Where-Object { $_.Name -in 'docs', 'tests', 'vs-extension', 'build' }).Count | Should Be 0
+        Test-Path $b.Package | Should Be $true
+        Remove-Item $out -Recurse -Force
+    }
+}
+
 Describe 'Copy-D365FoDatabase (local SQL Server)' {
     $suffix = [guid]::NewGuid().ToString('N').Substring(0, 6)
     $src = "D365Exp_PesterTest_src_$suffix"; $dst = "D365Exp_PesterTest_dst_$suffix"
@@ -220,8 +294,8 @@ Describe 'Public repository hygiene' {
         }
         ($hits -join "`n") | Should BeNullOrEmpty
     }
-    It 'has no GUIDs except the empty one and the fixed SSL binding app id' {
-        $allowed = '00000000-0000-0000-0000-000000000000', '8E893FA0-5C7D-4F31-B495-7A48E21B9C31'
+    It 'has no GUIDs except the empty one, the fixed SSL binding app id and the module''s own' {
+        $allowed = '00000000-0000-0000-0000-000000000000', '8E893FA0-5C7D-4F31-B495-7A48E21B9C31', '31897359-C7B2-4545-9854-FE78EFEB9C25'
         $guids = $files | Where-Object { $_.FullName -notmatch '\\vs-extension\\' -and $_.Name -ne 'D365FoHelper.Tests.ps1' } |
             Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
             ForEach-Object { $_.Matches.Value } | Where-Object { $allowed -notcontains $_.ToUpper() } | Sort-Object -Unique
@@ -234,7 +308,9 @@ Describe 'Public repository hygiene' {
             'D6BDB4D6-9F1C-4B8D-9A7A-0A54B1D2F2A1', 'E5A3A7D6-ECB3-42DE-B8D8-2DCE22A4DF38', '8BDC0D8F-0D44-4F74-9D88-68DA2D4F3DB3',
             '5B0D1E6C-7C1F-4F0B-9D6A-3C2E8F4A1B70', '3F4D1C2A-8B6E-4F0D-9A51-7C2E9B8D4A10', '5D2E8A43-6F0B-4B7E-9C51-2E0D3B6A9F14',
             'A6D2B890-53C5-4B2F-9F4B-90BD590C2B46', '82B43B9B-A64C-4715-B499-D71E9CA2BD60', 'FAE04EC0-301F-11D3-BF4B-00C04F79EFBC',
-            '34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3', 'EE07FCD2-FE72-4ABA-92E5-2424EAEC9C23'
+            '34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3', 'EE07FCD2-FE72-4ABA-92E5-2424EAEC9C23',
+            # solution: SDK-style project type, and the Core and Tray projects
+            '9A19103F-16F7-4668-BE54-9A1E7A4F7556', '3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01', '7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37'
         $guids = $files | Where-Object { $_.FullName -match '\\vs-extension\\' } |
             Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
             ForEach-Object { $_.Matches.Value } | Where-Object { $allowed -notcontains $_.ToUpper() } | Sort-Object -Unique

@@ -5,6 +5,24 @@ its log in `<root>\Instances\<name>\instance\history.jsonl` and the sync logs in
 
 Run `.\Test-D365FoPrerequisites.ps1` first: most of these show up there as a Warn or Fail with the fix.
 
+## A run stopped midway (error, reboot, SQL Server or Docker stopped)
+
+Fix the cause, then **run the same command again**, without `-ReplaceContainer`. `New-D365FoInstance.ps1` keeps a
+checkpoint per instance (`<root>\Instances\<name>\instance\checkpoint.json`) and step 2 prints what it resumes:
+
+| Step | On a new run |
+|---|---|
+| 3. Version cache | Files already downloaded are kept; only what is missing is downloaded |
+| 4. Database | Reused. A copy that an earlier run started and did not finish is dropped (only that `D365Exp_*` database) and copied again; a restore that finished gets the rest of the step (`AUTO_CLOSE OFF`, banner) |
+| 6. Custom models | Reused when the source of every module is unchanged since it was compiled; otherwise compiled again |
+| 7. WebRoot | Reused when built from the same version cache and not used by another container |
+| 8. Container | An existing container created by this command with the same settings is started (if stopped) and waited for; it is not recreated |
+| 9. Sync | Run again when the last sync did not finish; skipped when the database and the compiled models were already synchronized |
+
+When the existing container was created with other settings (another port, hostname, image, database or list of
+models), or before checkpoints existed, the run stops at step 2 and names what differs: pass `-ReplaceContainer` to
+recreate it. `-Batch` does not change a resumed container: use `tools\Set-D365FoBatch.ps1`.
+
 ## Database sync fails with "Connection Timeout Expired" / database RECOVERY_PENDING
 
 **Symptom.** Step 9 ends with `Database sync failed`. The sync log (`syncengine-*.stdout.log`) shows
@@ -33,8 +51,8 @@ sqlcmd -S . -E -Q "EXEC sp_configure 'show advanced options',1; RECONFIGURE; EXE
 # Bring the instance database back, check it, keep it open
 sqlcmd -S . -E -Q "ALTER DATABASE [D365Exp_<name>] SET ONLINE; DBCC CHECKDB([D365Exp_<name>]) WITH NO_INFOMSGS, PHYSICAL_ONLY; ALTER DATABASE [D365Exp_<name>] SET AUTO_CLOSE OFF;"
 
-# Resume: same name, same port
-.\New-D365FoInstance.ps1 -Name <name> -HttpsPort <port> -ReplaceContainer
+# Resume: the same command as before (see "A run stopped midway" above)
+.\New-D365FoInstance.ps1 -Name <name> -HttpsPort <port>
 ```
 
 Note: once capped, `sqlservr.exe` uses little memory when idle, and Windows may trim it further, so it may not
@@ -56,8 +74,8 @@ Docker Desktop starts only when you sign in, and only if "Start Docker Desktop w
 (`Test-D365FoPrerequisites.ps1` warns otherwise). The Docker Engine service starts by itself. Containers do not
 restart on their own: `docker start d365fo-<name>`.
 
-If Windows restarts during a run, run the same command again: finished steps are reused (version cache, database);
-the container is recreated.
+If Windows restarts during a run, run the same command again: finished steps are reused, including the container
+(see "A run stopped midway" above).
 
 ## Azurite fails to start in a new container (ENOENT on `__azurite_db_*.json~`)
 
