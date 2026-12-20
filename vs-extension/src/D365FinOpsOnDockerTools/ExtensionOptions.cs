@@ -33,6 +33,13 @@ public sealed class ExtensionOptions : DialogPage
     public bool SyncAfterDeploy { get; set; }
 
     [Category("Deploy")]
+    [DisplayName("Parallel full database sync")]
+    [Description("Pass -enableParallelSync to SyncEngine in a full sync: its workers run in parallel where they can " +
+                 "(measured: 21 instead of 25 minutes). Turn it off if a full sync fails with it.")]
+    [DefaultValue(true)]
+    public bool ParallelFullSync { get; set; } = true;
+
+    [Category("Deploy")]
     [DisplayName("AOS health timeout (minutes)")]
     [Description("How long a deploy, Restart AOS or Start waits for the AOS to answer before it reports a failure (a deploy then rolls back). " +
                  "Raise it on machines with little memory. 2 to 60; default 10.")]
@@ -88,6 +95,7 @@ internal static class Settings
     public static bool DeployAfterBuild => _page?.DeployAfterBuild ?? true;
     public static bool OpenOutputOnFailure => _page?.OpenOutputOnFailure ?? true;
     public static bool SyncAfterDeploy => _page?.SyncAfterDeploy ?? false;
+    public static bool ParallelFullSync => _page?.ParallelFullSync ?? true;
 
     /// <summary>Changes the sync-after-deploy switch (panel) and saves it like the Options page does.</summary>
     public static void SetSyncAfterDeploy(bool value)
@@ -108,8 +116,7 @@ internal static class Settings
         {
             var configured = _page?.HelperRoot?.Trim();
             if (!string.IsNullOrEmpty(configured)) return configured!;
-            var fromHelper = System.Environment.GetEnvironmentVariable("D365FO_ROOT");
-            return string.IsNullOrWhiteSpace(fromHelper) ? @"C:\D365Finops" : fromHelper!.Trim();
+            return Infrastructure.ToolHost.DefaultHelperRoot();
         }
     }
 

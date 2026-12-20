@@ -44,7 +44,7 @@ internal static class EnvironmentCreation
     {
         var candidates = new List<string?>
         {
-            Settings.HelperScriptsFolder,
+            ToolHost.Current.HelperScriptsFolder,
             System.Environment.GetEnvironmentVariable("D365FO_HELPER"),
             Path.Combine(ToolPaths.Root, "d365fo-containerhelper"),
             Path.Combine(ToolPaths.Root, "containerhelper"),

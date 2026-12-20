@@ -44,7 +44,8 @@ internal sealed class DatabaseSync
     private const int BatchCharacters = 24000;
     /// <summary>
     /// Above this many objects a partial sync is usually slower than a full one: measured, about 25 minutes per
-    /// batch of 900 tables plus a few fixed minutes per batch, against 20 to 45 minutes for the whole application.
+    /// batch of 900 tables plus a few fixed minutes per batch (2,047 objects: 65 minutes), against 21 to 25 minutes
+    /// for a full sync of the whole application with those customizations (measured with SyncEngine 7.0.30779).
     /// </summary>
     public const int LargeList = 300;
     private static readonly TimeSpan ExecTimeout = TimeSpan.FromMinutes(3);
@@ -103,7 +104,8 @@ internal sealed class DatabaseSync
                 {
                     log($"{list.Count} tables and views would be synced; a full sync is usually faster at that size. Nothing was synced: " +
                         "run Sync Database: Full (it also records every customization as synced), or Sync Database: All Customizations.");
-                    if (whenLarge == null) DeploymentRunner.Notify($"The database of '{instance.Name}' was not synced after the deploy: {list.Count} objects changed. Run Sync Database: Full.");
+                    // Automatic sync: offer the full sync once this operation has ended (it needs the operation lock).
+                    if (whenLarge == null) DeploymentRunner.OfferFullSyncAfterwards(instance.Name, list.Count);
                     return true;
                 }
                 if (choice == LargeSyncChoice.Full)
@@ -114,8 +116,11 @@ internal sealed class DatabaseSync
             }
             if (list != null) log($"Syncing {list.Count} table(s) and view(s): {Sample(list)}");
         }
+        // Measured only for the full sync (21 instead of 25 minutes); partial syncs keep SyncEngine's default.
+        var parallel = scope == SyncScope.Full && ToolHost.Current.ParallelFullSync;
         if (scope == SyncScope.Full)
-            log("Full database sync: every table and view of the application. This takes 20 to 45 minutes; afterwards every deployed customization counts as synced.");
+            log("Full database sync: every table and view of the application. This takes about 25 minutes; afterwards every deployed customization counts as synced." +
+                (parallel ? " SyncEngine runs with -enableParallelSync (Tools > Options can turn it off)." : string.Empty));
 
         string? listInContainer = null;
         if (list != null)
@@ -140,7 +145,7 @@ internal sealed class DatabaseSync
         try
         {
             var timeout = scope == SyncScope.Full ? TimeSpan.FromHours(4) : TimeSpan.FromHours(2);
-            var sync = await _docker.ExecPowerShellAsync(instance.ContainerName, ContainerScripts.SyncDatabase(listInContainer, BatchCharacters), timeout, CancellationToken.None).ConfigureAwait(false);
+            var sync = await _docker.ExecPowerShellAsync(instance.ContainerName, ContainerScripts.SyncDatabase(listInContainer, BatchCharacters, parallel), timeout, CancellationToken.None).ConfigureAwait(false);
             foreach (var line in (sync.StandardOutput + "\n" + sync.StandardError).Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0))
                 log("  " + line);
             succeeded = sync.Succeeded;
@@ -297,8 +302,26 @@ internal static class SyncStateStore
         var temp = path + ".tmp";
         using (var output = File.Create(temp))
             new DataContractJsonSerializer(typeof(SyncState)).WriteObject(output, state);
-        if (File.Exists(path)) File.Replace(temp, path, null);
-        else File.Move(temp, path);
+        // An antivirus or indexer may still hold the file just written: retry, then copy over it.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+                return;
+            }
+            catch (IOException) when (attempt < 10)
+            {
+                System.Threading.Thread.Sleep(500);
+            }
+            catch (IOException)
+            {
+                File.Copy(temp, path, overwrite: true);
+                File.Delete(temp);
+                return;
+            }
+        }
     }
 
     /// <summary>A new or recreated database starts with nothing synced.</summary>

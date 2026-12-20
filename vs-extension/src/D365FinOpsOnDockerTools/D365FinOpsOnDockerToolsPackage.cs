@@ -10,7 +10,7 @@ using D365FinOpsOnDockerTools.Infrastructure;
 namespace D365FinOpsOnDockerTools;
 
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-[InstalledProductRegistration("D365 FinOps on Docker Tools", "Deploys Visual Studio builds to a FinOps AOS in Docker", "0.6.3")]
+[InstalledProductRegistration("D365 FinOps on Docker Tools", "Deploys Visual Studio builds to a FinOps AOS in Docker", "0.7.0")]
 [ProvideMenuResource("Menus.ctmenu", 1)]
 // Docked as a tab next to the Output window, like Visual Studio's own build and deploy windows.
 [ProvideToolWindow(typeof(EnvironmentManagerToolWindow), Style = VsDockStyle.Tabbed, Window = "34e76e81-ee4a-11d0-ae2e-00a0c90fffc3")]
@@ -36,10 +36,12 @@ public sealed class D365FinOpsOnDockerToolsPackage : AsyncPackage
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         Settings.Attach((ExtensionOptions)GetDialogPage(typeof(ExtensionOptions)));
+        Infrastructure.ToolHost.Current = new Infrastructure.VsToolHost();
         await OutputLog.InitializeAsync(this);
         await DockerCommands.InitializeAsync(this);
         _buildEvents = new VisualStudioBuildEventCoordinator(this);
         await _buildEvents.AttachAsync();
+        TrayApp.KeepStartupPathCurrent();
         _buildModels = new BuildModelsWatcher();
         _buildModels.Start();
     }

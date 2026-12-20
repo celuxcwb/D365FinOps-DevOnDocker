@@ -233,7 +233,7 @@ internal sealed class EnvironmentManagerControl : UserControl
         panel.Children.Add(Heading("Database sync"));
         panel.Children.Add(Note("New tables, fields and views reach the database with a sync. Changed customizations syncs only the deployed " +
                                 "tables and views that changed since this database's last sync (an extension syncs its base object): usually minutes. " +
-                                "A full sync covers the whole application (20 to 45 minutes); it is needed after a platform update or when objects were removed."));
+                                "A full sync covers the whole application (about 25 minutes); it is needed after a platform update or when objects were removed."));
         Themed(_syncAfterDeploy, VsResourceKeys.CheckBoxStyleKey);
         _syncAfterDeploy.ToolTip = "After a successful deploy, sync the changed customizations. Same setting as Tools > Options > D365 FinOps on Docker.";
         _syncAfterDeploy.Click += (_, _) => { ThreadHelper.ThrowIfNotOnUIThread(); Settings.SetSyncAfterDeploy(_syncAfterDeploy.IsChecked == true); };

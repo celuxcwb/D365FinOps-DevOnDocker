@@ -28,7 +28,7 @@ internal sealed class ModelDeploymentService
 {
     private static readonly TimeSpan ExecTimeout = TimeSpan.FromMinutes(3);
     /// <summary>Tools &gt; Options &gt; D365 FinOps on Docker, read at each wait.</summary>
-    private static TimeSpan HealthTimeout => Settings.AosHealthTimeout;
+    private static TimeSpan HealthTimeout => ToolHost.Current.AosHealthTimeout;
     private readonly DockerRuntimeService _docker = new();
 
     public async Task<bool> DeployAsync(

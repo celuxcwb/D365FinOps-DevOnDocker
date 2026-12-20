@@ -107,7 +107,7 @@ foreach ($name in @(" + List(packages) + @")) {
     /// login the container already holds. No list: fullall. A list file (one name per line): partiallist,
     /// in batches that fit SyncEngine's command line. The AOS is stopped and started by the caller.
     /// </summary>
-    public static string SyncDatabase(string? listFile, int batchCharacters) => @"
+    public static string SyncDatabase(string? listFile, int batchCharacters, bool parallel = false) => @"
 $ErrorActionPreference = 'Stop'
 $secret = Get-Content -LiteralPath 'C:\D365Secrets\sql.json' -Raw | ConvertFrom-Json
 if ($secret.IsolatedForExperiment -ne $true -or $secret.Database -notmatch '^D365Exp_') { throw 'Database sync is restricted to an isolated D365Exp_* database.' }
@@ -155,6 +155,7 @@ function Get-DbNow { (Invoke-Sql 'SELECT SYSDATETIME(), 0')[0][0] }
 # of a later batch ('You need to run a full sync!'). Those are checked in the database at the end.
 function Invoke-SyncBatch([string[]]$names, [string]$what, [string]$file) {
     $arguments = @(""-metadatabinaries=`""$packages`"""", ""-connect=`""$connect`"""", '-fallbacktonative=False', '-verbosity=Normal')
+    if ($" + (parallel ? "true" : "false") + @") { $arguments += '-enableParallelSync'; $what = ""$what (parallel)"" }
     if ($names.Count -gt 0) {
         $arguments += '-syncmode=partiallist'
         $arguments += ""-synclist=`""$($names -join ',')`""""

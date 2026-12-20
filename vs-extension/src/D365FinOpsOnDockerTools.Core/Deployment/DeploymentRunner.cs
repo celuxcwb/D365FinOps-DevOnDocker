@@ -11,8 +11,8 @@ namespace D365FinOpsOnDockerTools.Deployment;
 internal enum Outcome { Succeeded, Failed, NothingToDo }
 
 /// <summary>
-/// Single entry point for every operation, used by the menu commands, the panel and the post-build
-/// hook. Runs one operation at a time, reports to the status bar and the Output window, and queues
+/// Single entry point for every operation, used by the menu commands, the panel, the post-build hook and
+/// the tray app. Runs one operation at a time (across programs too), reports through the host, and queues
 /// deploys requested by builds that finish while another operation runs.
 /// </summary>
 internal static class DeploymentRunner
@@ -21,6 +21,7 @@ internal static class DeploymentRunner
     private static int _busy;
     private static HashSet<string>? _pendingAfterBuild;
     private static CancellationTokenSource? _cancellation;
+    private static (string Instance, int Objects)? _fullSyncOffer;
 
     /// <summary>True while an operation that can be cancelled (Create environment) runs.</summary>
     public static bool CanCancel { get { lock (Gate) return _cancellation != null; } }
@@ -53,7 +54,7 @@ internal static class DeploymentRunner
             {
                 _pendingAfterBuild ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 _pendingAfterBuild.UnionWith(builtPackages);
-                OutputLog.Write("A build finished during another operation; its deploy will follow.");
+                ToolHost.Current.Write("A build finished during another operation; its deploy will follow.");
                 return Task.CompletedTask;
             }
         }
@@ -142,12 +143,12 @@ internal static class DeploymentRunner
 
     /// <summary>Synchronizes the instance database: changed customizations, all customizations, or everything.</summary>
     public static Task SyncDatabaseAsync(SyncScope scope) => RunAsync($"Database sync ({DatabaseSync.Describe(scope)})", async (env, log, ct) =>
-        Result(await new DatabaseSync().SyncAsync(env.Config, env.Instance!, scope, log, ct, DockerCommands.AskLargeSyncAsync).ConfigureAwait(false)));
+        Result(await new DatabaseSync().SyncAsync(env.Config, env.Instance!, scope, log, ct, ToolHost.Current.AskLargeSyncAsync).ConfigureAwait(false)));
 
     /// <summary>After a deploy that succeeded, when Tools &gt; Options asks for it: a partial sync of what changed.</summary>
     private static async Task<Outcome> SyncAfterDeployAsync(Outcome deployed, ActiveEnvironment env, Action<string> log, CancellationToken ct)
     {
-        if (deployed != Outcome.Succeeded || !Settings.SyncAfterDeploy || env.Instance == null) return deployed;
+        if (deployed != Outcome.Succeeded || !ToolHost.Current.SyncAfterDeploy || env.Instance == null) return deployed;
         log("Synchronizing the database with the changed customizations (Sync the database after each deploy is on)...");
         return Result(await new DatabaseSync().SyncAsync(env.Config, env.Instance, SyncScope.Changed, log, ct).ConfigureAwait(false));
     }
@@ -159,15 +160,41 @@ internal static class DeploymentRunner
     {
         var logs = await new Docker.DockerRuntimeService().LogsAsync(env.Instance!.ContainerName, 200).ConfigureAwait(false);
         log(logs.Succeeded ? "docker logs --tail 200:\n" + logs.StandardOutput + "\n" + logs.StandardError : "Error: " + logs.Describe());
-        if (openOutputWindow) await OutputLog.ActivateAsync();
+        if (openOutputWindow) await ToolHost.Current.ShowLogAsync().ConfigureAwait(false);
         return Result(logs.Succeeded);
     });
+
+    /// <summary>
+    /// Called by an automatic sync that skipped a large list: when the operation ends, the host offers to run
+    /// a full sync of that instance with one click.
+    /// </summary>
+    public static void OfferFullSyncAfterwards(string instance, int objects)
+    {
+        lock (Gate) _fullSyncOffer = (instance, objects);
+    }
+
+    private static async Task OfferFullSyncAsync(string instance, int objects)
+    {
+        ToolHost.Current.Write($"The database of '{instance}' was not synced after the deploy: {objects} objects changed.");
+        if (!await ToolHost.Current.OfferFullSyncAsync(instance, objects).ConfigureAwait(false))
+        {
+            Notify("Run Sync Database: Full when convenient: the deployed customizations are not in the database yet.");
+            return;
+        }
+        var target = ActiveEnvironment.Resolve(needsInstance: true, out _)?.Instance?.Name;
+        if (!string.Equals(target, instance, StringComparison.OrdinalIgnoreCase))
+        {
+            Notify($"The full sync was not started: this UDE now targets '{target}', not '{instance}'. Run Sync Database: Full there.");
+            return;
+        }
+        await SyncDatabaseAsync(SyncScope.Full).ConfigureAwait(false);
+    }
 
     /// <summary>A message outside any operation, for example what a build recorded.</summary>
     public static void Notify(string message)
     {
-        OutputLog.Write(message);
-        if (!IsBusy) StatusBar.Show(message, busy: false);
+        ToolHost.Current.Write(message);
+        if (!IsBusy) ToolHost.Current.Status(message, busy: false);
     }
 
     private static Task DeployCoreAsync(IReadOnlyCollection<string>? only, bool automatic) =>
@@ -204,9 +231,19 @@ internal static class DeploymentRunner
         {
             if (Interlocked.Exchange(ref _busy, 1) == 1)
             {
-                OutputLog.Write(operation + ": another operation is still running.");
+                ToolHost.Current.Write(operation + ": another operation is still running.");
                 return;
             }
+        }
+
+        // Visual Studio and the tray app share the AOS: one operation at a time across programs too.
+        var crossProcess = OperationLock.TryTake(operation, out var heldBy);
+        if (crossProcess == null)
+        {
+            Interlocked.Exchange(ref _busy, 0);
+            ToolHost.Current.Write($"{operation}: another operation is running ({heldBy}). Try again when it ends.");
+            ToolHost.Current.Status($"{operation}: waiting for another program ({heldBy}).", busy: false);
+            return;
         }
 
         var outcome = Outcome.Failed;
@@ -214,13 +251,13 @@ internal static class DeploymentRunner
         lock (Gate) _cancellation = cancellable ? cancellation : null;
         CurrentOperation = operation;
         StateChanged?.Invoke();
-        StatusBar.Show(operation + "...", busy: true);
+        ToolHost.Current.Status(operation + "...", busy: true);
         void Log(string message)
         {
-            OutputLog.Write(message);
+            ToolHost.Current.Write(message);
             MessageLogged?.Invoke(message);
             var line = message.Trim();
-            if (line.Length > 0) StatusBar.Show($"{operation}: {line}", busy: true);
+            if (line.Length > 0) ToolHost.Current.Status($"{operation}: {line}", busy: true);
         }
 
         try
@@ -252,13 +289,15 @@ internal static class DeploymentRunner
             {
                 Outcome.Succeeded => $"{operation} succeeded at {DateTime.Now:HH:mm}.",
                 Outcome.NothingToDo => $"Nothing new to deploy ({DateTime.Now:HH:mm}).",
-                _ => $"{operation} failed at {DateTime.Now:HH:mm}. Details in the Output window."
+                _ => $"{operation} failed at {DateTime.Now:HH:mm}. Details in the log."
             };
-            OutputLog.Write(LastResult);
-            StatusBar.Show(LastResult, busy: false);
-            if (!LastSucceeded && Settings.OpenOutputOnFailure) await OutputLog.ActivateAsync();
+            ToolHost.Current.Write(LastResult);
+            ToolHost.Current.Status(LastResult, busy: false);
+            if (!LastSucceeded && ToolHost.Current.OpenLogOnFailure) await ToolHost.Current.ShowLogAsync().ConfigureAwait(false);
 
+            crossProcess.Dispose();
             HashSet<string>? pending;
+            (string Instance, int Objects)? offer;
             lock (Gate)
             {
                 CurrentOperation = string.Empty;
@@ -266,9 +305,13 @@ internal static class DeploymentRunner
                 Interlocked.Exchange(ref _busy, 0);
                 pending = _pendingAfterBuild;
                 _pendingAfterBuild = null;
+                offer = _fullSyncOffer;
+                _fullSyncOffer = null;
             }
             StateChanged?.Invoke();
-            if (pending != null) SafeFireAndForget.Run(() => DeployCoreAsync(pending, automatic: true), "Deploy after build");
+            // A queued deploy goes first; its own sync may offer the full sync again.
+            if (pending != null) ToolHost.Current.RunInBackground(() => DeployCoreAsync(pending, automatic: true), "Deploy after build");
+            else if (offer is { } o) ToolHost.Current.RunInBackground(() => OfferFullSyncAsync(o.Instance, o.Objects), "Full database sync");
         }
     }
 }

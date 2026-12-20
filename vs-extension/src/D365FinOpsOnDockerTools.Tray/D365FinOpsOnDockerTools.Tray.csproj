@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tray icon with the main operations of the container of the current UDE, without Visual Studio open. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>D365FinOpsOnDockerTools.Tray</RootNamespace>
+    <AssemblyName>D365FinOpsOnDockerTools.Tray</AssemblyName>
+    <AssemblyTitle>D365 FinOps on Docker - tray</AssemblyTitle>
+    <Product>D365FinOpsOnDockerTools</Product>
+    <Version>0.7.0</Version>
+    <!-- Project logo (docs/site/img/simbolo.png of the helper repo, dark background made transparent). -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\logo.png" LogicalName="D365FinOpsOnDockerTools.Tray.logo.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\D365FinOpsOnDockerTools.Core\D365FinOpsOnDockerTools.Core.csproj" />
+  </ItemGroup>
+</Project>

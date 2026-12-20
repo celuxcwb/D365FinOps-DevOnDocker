@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything that does not need Visual Studio: Docker, deploy, database sync, instances, builds.
+       Used by the Visual Studio extension and by the tray app. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>D365FinOpsOnDockerTools</RootNamespace>
+    <AssemblyName>D365FinOpsOnDockerTools.Core</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Security" />
+  </ItemGroup>
+</Project>

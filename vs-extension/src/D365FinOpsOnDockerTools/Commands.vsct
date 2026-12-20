@@ -91,6 +91,10 @@
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
         <Strings><ButtonText>Restart Docker AOS</ButtonText></Strings>
       </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="ShowTrayCommand" priority="0x0102" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
+        <Strings><ButtonText>Show Tray Icon</ButtonText></Strings>
+      </Button>
       <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="ViewAosLogsCommand" priority="0x0101" type="Button">
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
         <Strings><ButtonText>Docker AOS Logs</ButtonText></Strings>
@@ -139,6 +143,7 @@
       <IDSymbol name="StopEnvironmentCommand" value="0x0107" />
       <IDSymbol name="CreateEnvironmentCommand" value="0x0108" />
       <IDSymbol name="OpenInBrowserCommand" value="0x0109" />
+      <IDSymbol name="ShowTrayCommand" value="0x010D" />
       <IDSymbol name="DeployToDockerCommand" value="0x0100" />
       <IDSymbol name="RefreshAosCommand" value="0x0101" />
       <IDSymbol name="ViewAosLogsCommand" value="0x0102" />

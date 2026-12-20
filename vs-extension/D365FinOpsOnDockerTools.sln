@@ -4,6 +4,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "D365FinOpsOnDockerTools", "src\D365FinOpsOnDockerTools\D365FinOpsOnDockerTools.csproj", "{A6D2B890-53C5-4B2F-9F4B-90BD590C2B46}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "D365FinOpsOnDockerTools.Core", "src\D365FinOpsOnDockerTools.Core\D365FinOpsOnDockerTools.Core.csproj", "{3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "D365FinOpsOnDockerTools.Tray", "src\D365FinOpsOnDockerTools.Tray\D365FinOpsOnDockerTools.Tray.csproj", "{7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,5 +18,13 @@ Global
 		{A6D2B890-53C5-4B2F-9F4B-90BD590C2B46}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A6D2B890-53C5-4B2F-9F4B-90BD590C2B46}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A6D2B890-53C5-4B2F-9F4B-90BD590C2B46}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

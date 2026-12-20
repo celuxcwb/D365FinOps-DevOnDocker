@@ -68,9 +68,9 @@ Deploy accepts a package only while its assembly on disk is still the recorded o
 |---|---|---|
 | Instance descriptor (container, hostname, port, application, platform, database) | helper | `C:\D365Finops\Instances\<name>\instance\deployment.json` |
 | Compiled custom packages | extension | `C:\D365Finops\Instances\<name>\models\{staging,active,previous}\<package>` |
-| Bind mount | helper, at creation | `models\active` â†’ `C:\AOSService\LocalModelPackages` (read-write) |
+| Bind mount | helper, at creation | `models\active` → `C:\AOSService\LocalModelPackages` (read-write) |
 | PackagesLocalDirectory | helper initializer (`D365_PACKAGES_SOURCE`) | links in the container layer to the shared official PLD, mounted read-only at `C:\D365Source\PackagesLocalDirectory` |
-| Package links | helper initializer at start; extension for packages added later | `C:\AOSService\PackagesLocalDirectory\<package>` â†’ `LocalModelPackages\<package>` |
+| Package links | helper initializer at start; extension for packages added later | `C:\AOSService\PackagesLocalDirectory\<package>` → `LocalModelPackages\<package>` |
 | Health check | helper image | `C:\D365Container\Test-AosHealth.ps1` |
 | Build records | extension | `C:\D365Finops\Build\visual-studio-builds.json`, `C:\D365Finops\Build\<version>\{pld,logs,build-manifest.json}` (`D365FINOPS_BUILD_ROOT` moves them) |
 | Preferences per UDE | extension | `C:\D365Finops\Environments\<xppconfig>.environment.json` (chosen instance when several fit, deploy after build) |
@@ -100,10 +100,23 @@ A build that finishes while a deploy runs is deployed right after it.
 New tables, fields and views reach the database with a sync. *Extensions > Dynamics 365 > Docker* and the panel's *Build & deploy* tab offer three:
 
 - **Changed customizations:** the tables and views of the deployed custom packages whose source changed since this database's last sync by the extension. Usually a few objects, so minutes. The first time it covers every customization.
-- **All customizations:** every table and view of the deployed custom packages. On a database that never had them this is slower than a full sync (measured: 65 minutes for 2,047 objects), so above 300 objects the extension offers the full sync instead; an automatic sync after a deploy skips such a list and says so.
-- **Full:** the whole application, 20 to 45 minutes. It asks first. Afterwards every deployed customization counts as synced, so the next *Changed* sync is small. Needed after a platform update, or when tables or views were removed: a partial sync leaves removed objects in the database (the extension warns about them).
+- **All customizations:** every table and view of the deployed custom packages. On a database that never had them this is slower than a full sync (measured: 65 minutes for 2,047 objects), so above 300 objects the extension offers the full sync instead; an automatic sync after a deploy skips such a list and, once the deploy ends, asks whether to run the full sync now (one click).
+- **Full:** the whole application, about 25 minutes (measured: 24.8 minutes, 21 with SyncEngine's `-enableParallelSync`, with about 2,000 custom tables and views already in the database). The full sync uses `-enableParallelSync` by default; *Tools > Options > D365 FinOps on Docker > General > Parallel full database sync* turns it off. It asks first. Afterwards every deployed customization counts as synced, so the next *Changed* sync is small. Needed after a platform update, or when tables or views were removed: a partial sync leaves removed objects in the database (the extension warns about them).
 
 The partial syncs use `SyncEngine.exe -syncmode=partiallist` with the container's own engine, the one Visual Studio uses. The list is built from the packages' source in the UDE model store: tables, views, data entities and their staging tables; an extension (`CustTable.MyExtension`) lists its base object, which then gets the extension's fields. Tables (and extended and staging tables) come first, then views, then data entities, because a long list runs in batches that fit SyncEngine's command line and a view must find what it selects from; a batch that still fails runs once more after the others. SyncEngine can report success although standard views failed (a view that selects a field an extension adds to a table of a later batch); the extension checks those views in the database at the end, syncs the ones still missing or out of date, and fails with a request for a full sync if they still fail. Each batch costs a few fixed minutes. The list is handed to the container through the instance's mounted logs folder (`instance\logs\DbSync`, where the SyncEngine logs also go). The AOS pool and Batch are stopped during the sync and started again afterwards. Only an isolated `D365Exp_*` database is synced, with the login the container already holds; the extension never reads it. What was synced is kept in `C:\D365Finops\Environments\dbsync\<instance>.json`.
+
+## Tray icon
+
+*Extensions > Dynamics 365 > Docker > Show Tray Icon* starts a small tray app that ships with the extension, so the container can be
+handled with Visual Studio closed. It follows the same container as the extension: the instance chosen for the UDE that Visual Studio
+builds with. Its menu: Start and Stop environment, Restart AOS, Open in browser (also a double-click on the icon), Deploy latest builds,
+Sync database (changed, all customizations, full), the operations' log, the container logs, the instance folder, and *Start with
+Windows*. The icon is the project logo with a status dot: green while the container runs, grey (logo in grey too) when it is stopped or not found, and orange during an operation; a balloon
+tells how an operation ended.
+
+Visual Studio and the tray run their operations through the same code, and only one operation runs at a time across both (a lock file
+in `<helper root>\Environments`): an operation started while another runs elsewhere says which one and does nothing. *Start with
+Windows* points at the extension's folder, which changes with each update; Visual Studio puts the current path back when it loads.
 
 ## Installing
 
@@ -117,7 +130,9 @@ and an instance created by the helper, or the helper's scripts to create one fro
 msbuild D365FinOpsOnDockerTools.sln /restore /p:Configuration=Release
 ```
 
-The output is `src\D365FinOpsOnDockerTools\bin\Release\D365FinOpsOnDockerTools.vsix`. Press F5 to debug in the experimental instance.
+The solution has three projects: `D365FinOpsOnDockerTools.Core` (Docker, deploy, database sync, instances and builds, without Visual
+Studio), the extension, and `D365FinOpsOnDockerTools.Tray`; the `.vsix` carries all three. The output is
+`src\D365FinOpsOnDockerTools\bin\Release\D365FinOpsOnDockerTools.vsix`. Press F5 to debug in the experimental instance.
 Before packaging a new version, delete `src\D365FinOpsOnDockerTools\obj\Release\extension.vsixmanifest`: an incremental build
 can keep the previous version number inside the `.vsix`.
 

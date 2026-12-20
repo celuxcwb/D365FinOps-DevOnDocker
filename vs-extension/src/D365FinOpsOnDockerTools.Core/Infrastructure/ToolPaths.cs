@@ -6,7 +6,7 @@ namespace D365FinOpsOnDockerTools.Infrastructure;
 /// </summary>
 internal static class ToolPaths
 {
-    public static string Root => Settings.HelperRoot;
+    public static string Root => ToolHost.Current.HelperRoot;
 
     /// <summary>The helper's root; it keeps history.jsonl (every run, with its parameters) here.</summary>
     public static string D365Root => Root;

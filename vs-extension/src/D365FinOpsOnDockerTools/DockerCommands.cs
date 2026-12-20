@@ -46,6 +46,7 @@ internal static class DockerCommands
         syncFull.BeforeQueryStatus += (_, _) => UpdateTargetText(syncFull, "Sync Database: Full");
         Add(commandService, PackageIds.RefreshAosCommand, DeploymentRunner.RefreshAsync, "Restart Docker AOS");
         Add(commandService, PackageIds.ViewAosLogsCommand, DeploymentRunner.ShowLogsAsync, "Docker AOS logs");
+        Add(commandService, PackageIds.ShowTrayCommand, () => { TrayApp.Show(); return Task.CompletedTask; }, "Show tray icon");
         Add(commandService, PackageIds.ShowEnvironmentManagerCommand,
             () => package.ShowToolWindowAsync(typeof(EnvironmentManagerToolWindow), 0, true, package.DisposalToken),
             "Open D365 Docker panel");
@@ -83,12 +84,12 @@ internal static class DockerCommands
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(instance.Url) { UseShellExecute = true });
     }
 
-    /// <summary>A full sync keeps the AOS down for 20 to 45 minutes, so it asks first (menu and panel).</summary>
+    /// <summary>A full sync keeps the AOS down for about 25 minutes, so it asks first (menu and panel).</summary>
     internal static async Task FullSyncAsync()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         var answer = VsShellUtilities.ShowMessageBox(ServiceProvider.GlobalProvider,
-            "A full database sync goes through every table and view of the application and takes 20 to 45 minutes; the AOS is stopped meanwhile.\n\n" +
+            "A full database sync goes through every table and view of the application and takes about 25 minutes; the AOS is stopped meanwhile.\n\n" +
             "For your own changes, Sync Database: Changed Customizations is usually enough. Run the full sync?",
             "D365 FinOps on Docker", Microsoft.VisualStudio.Shell.Interop.OLEMSGICON.OLEMSGICON_QUERY,
             Microsoft.VisualStudio.Shell.Interop.OLEMSGBUTTON.OLEMSGBUTTON_OKCANCEL,
@@ -102,12 +103,25 @@ internal static class DockerCommands
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         var answer = VsShellUtilities.ShowMessageBox(ServiceProvider.GlobalProvider,
             $"This sync would cover {objects} tables and views. A partial sync takes about 25 minutes per 900 objects, " +
-            "so at this size a full sync (20 to 45 minutes) is usually faster, and it also records every customization as synced.\n\n" +
+            "so at this size a full sync (about 25 minutes) is usually faster, and it also records every customization as synced.\n\n" +
             "Yes: run the full sync.\nNo: sync only these objects anyway.\nCancel: do nothing.",
             "D365 FinOps on Docker", Microsoft.VisualStudio.Shell.Interop.OLEMSGICON.OLEMSGICON_QUERY,
             Microsoft.VisualStudio.Shell.Interop.OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
             Microsoft.VisualStudio.Shell.Interop.OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
         return answer switch { 6 => LargeSyncChoice.Full, 7 => LargeSyncChoice.Partial, _ => LargeSyncChoice.Cancel }; // IDYES, IDNO
+    }
+
+    internal static async Task<bool> OfferFullSyncAsync(string instance, int objects)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        var answer = VsShellUtilities.ShowMessageBox(ServiceProvider.GlobalProvider,
+            $"The deploy to '{instance}' succeeded, but its database was not synced: {objects} tables and views changed, " +
+            "and at that size a full sync (about 25 minutes, the AOS stays down) is usually faster than a partial one.\n\n" +
+            "Run the full sync now?",
+            "D365 FinOps on Docker", Microsoft.VisualStudio.Shell.Interop.OLEMSGICON.OLEMSGICON_QUERY,
+            Microsoft.VisualStudio.Shell.Interop.OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+            Microsoft.VisualStudio.Shell.Interop.OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+        return answer == 6; // IDYES
     }
 
     private static void UpdateDeployAfterBuild(OleMenuCommand command)
