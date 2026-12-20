@@ -24,10 +24,11 @@
     <div class="links">
       <a href="#goals">Objetivos</a>
       <a href="#origin">Origen</a>
-      <a href="#customers">Varios clientes</a>
+      <a href="#customers">Múltiples entornos</a>
       <a href="#times">Tiempos</a>
       <a href="#compare">Comparativa</a>
       <a href="#architecture">Arquitectura</a>
+      <a href="#extension">Extensión VS</a>
       <a href="#install">Instalación</a>
       <a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker">GitHub</a>
     </div>
@@ -98,9 +99,9 @@
 
 <section id="customers">
   <div class="wrap">
-    <p class="eyebrow">Para quien atiende a varios clientes</p>
+    <p class="eyebrow">Múltiples entornos</p>
     <h2>Varios UDE, versiones y modelos distintos, en la misma máquina</h2>
-    <p class="intro">Los desarrolladores de partners suelen conectarse a varios entornos UDE: cada cliente tiene su build de aplicación, su plataforma, sus modelos y sus datos. Con DevOnDocker cada cliente se convierte en una instancia independiente, con su propia base de datos local, configurada una sola vez.</p>
+    <p class="intro">Los desarrolladores de partners suelen conectarse a varios entornos UDE: cada cliente tiene su build de aplicación, su plataforma, sus modelos y sus datos. Con DevOnDocker cada cliente se convierte en una instancia independiente, con su propia base de datos local, configurada una sola vez. Por eso es un enfoque interesante para partners de Microsoft que atienden a más de un cliente: cambiar de cliente es iniciar otro contenedor, no otra VM ni otro entorno en la nube.</p>
     <div class="machine">
       <div class="title">Estación del desarrollador <span>Windows 11 · Docker (Windows containers) · SQL Server Developer · Visual Studio + UDE</span></div>
       <div class="grid g3">
@@ -209,6 +210,27 @@
       <div class="col"><h3>Problema: descargas enormes</h3><ul><li>Solo se lee ~4% del paquete; las actualizaciones reutilizan lo que no cambió</li></ul></div>
       <div class="col"><h3>Problema: disco por entorno</h3><ul><li>Hard links: una segunda instancia del mismo build casi no ocupa espacio</li></ul></div>
       <div class="col"><h3>Problema: entorno “frágil”</h3><ul><li>Contenedor desechable; <code>-ReplaceContainer</code> lo recrea en minutos</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="extension">
+  <div class="wrap">
+    <p class="eyebrow">Extensión de Visual Studio</p>
+    <h2>Compila en Visual Studio, ejecuta en el contenedor</h2>
+    <p class="intro"><b>D365 FinOps on Docker Tools</b> conecta el UDE que ya usas en Visual Studio con las instancias del helper. Encuentra el contenedor que ejecuta exactamente las versiones de aplicación y plataforma de tu UDE, publica en él cada compilación correcta y mantiene su base de datos al día. No hay nada que configurar.</p>
+    <div class="grid g3">
+      <div class="card accent"><div class="ico devops"></div><h3>Despliegue tras cada compilación</h3><p>Una compilación correcta, de un proyecto o de <i>Build models</i>, llega al AOS sin reiniciar el contenedor: solo se preparan los archivos modificados, se intercambia el app pool y, si el health check falla, se revierte.</p></div>
+      <div class="card accent"><div class="ico mod"></div><h3>Nunca mezcla plataformas</h3><p>Cada compilación se registra con su UDE, su plataforma y el SHA-256 del ensamblado. Un paquete compilado con otra plataforma, o modificado después de compilar, se rechaza antes de detener nada.</p></div>
+      <div class="card accent"><div class="ico d365"></div><h3>Sincronización de la base de datos</h3><p>Tres opciones: solo las personalizaciones modificadas, todas las personalizaciones o una sincronización completa (unos 21 minutos en paralelo). Solo se tocan bases de datos aisladas <code>D365Exp_*</code>.</p></div>
+      <div class="card accent"><div class="ico dev"></div><h3>Panel D365 Docker</h3><p>Inicia, detén y reinicia el AOS y despliega desde una ventana de herramientas. Las pestañas muestran el estado de los paquetes, el entorno (base de datos, dirección, certificado, versiones), las opciones de compilación y los registros. Batch se puede desactivar para liberar unos 1,5 GB.</p></div>
+      <div class="card accent"><div class="ico env"></div><h3>Entornos desde Visual Studio</h3><p><i>Create environment</i> rellena <code>New-D365FoInstance</code> con la versión exacta del UDE. <i>Start</i> levanta SQL Server, Docker y el contenedor, y espera a que el AOS responda.</p></div>
+      <div class="card accent"><div class="ico docker"></div><h3>Icono en la bandeja</h3><p>Gestiona el contenedor con Visual Studio cerrado: iniciar, detener, reiniciar, desplegar, sincronizar y registros desde el área de notificación, con un indicador de estado. Visual Studio y la bandeja nunca ejecutan dos operaciones a la vez.</p></div>
+    </div>
+    <p class="highlight">Instálala con <code>.\Install-D365FoVsExtension.ps1</code>, que descarga el <code>.vsix</code> más reciente de las releases y comprueba su SHA-256, o abre tú el <code>.vsix</code>. Requiere Visual Studio 2022 o 2026 con las herramientas de Dynamics 365 F&amp;O (UDE). La configuración está en <i>Tools &gt; Options &gt; D365 FinOps on Docker</i>.</p>
+    <div class="btns" style="margin-top:22px">
+      <a class="btn primary" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">Descargar la extensión</a>
+      <a class="btn outline" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/blob/main/vs-extension/README.md">Guía completa de la extensión</a>
     </div>
   </div>
 </section>

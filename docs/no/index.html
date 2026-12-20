@@ -24,10 +24,11 @@
     <div class="links">
       <a href="#goals">Mål</a>
       <a href="#origin">Bakgrunn</a>
-      <a href="#customers">Flere kunder</a>
+      <a href="#customers">Flere miljøer</a>
       <a href="#times">Tider</a>
       <a href="#compare">Sammenligning</a>
       <a href="#architecture">Arkitektur</a>
+      <a href="#extension">VS-utvidelse</a>
       <a href="#install">Installasjon</a>
       <a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker">GitHub</a>
     </div>
@@ -98,9 +99,9 @@
 
 <section id="customers">
   <div class="wrap">
-    <p class="eyebrow">For deg som betjener flere kunder</p>
+    <p class="eyebrow">Flere miljøer</p>
     <h2>Flere UDE-er, versjoner og modeller – på samme maskin</h2>
-    <p class="intro">Utviklere hos partnere kobler seg ofte til flere UDE-miljøer: hver kunde har sitt eget applikasjonsbygg, sin plattform, sine modeller og sine data. Med DevOnDocker blir hver kunde en uavhengig instans med egen lokal database, konfigurert én gang.</p>
+    <p class="intro">Utviklere hos partnere kobler seg ofte til flere UDE-miljøer: hver kunde har sitt eget applikasjonsbygg, sin plattform, sine modeller og sine data. Med DevOnDocker blir hver kunde en uavhengig instans med egen lokal database, konfigurert én gang. Derfor passer det godt for Microsoft-partnere som betjener mer enn én kunde: å bytte kunde betyr å starte en annen container, ikke en annen VM eller et annet skymiljø.</p>
     <div class="machine">
       <div class="title">Utviklerens arbeidsstasjon <span>Windows 11 · Docker (Windows containers) · SQL Server Developer · Visual Studio + UDE</span></div>
       <div class="grid g3">
@@ -209,6 +210,27 @@
       <div class="col"><h3>Problem: enorme nedlastinger</h3><ul><li>Bare ~4 % av pakken leses; oppdateringer gjenbruker det som ikke er endret</li></ul></div>
       <div class="col"><h3>Problem: disk per miljø</h3><ul><li>Harde lenker: en ny instans av samme bygg tar nesten ingen plass</li></ul></div>
       <div class="col"><h3>Problem: «skjørt» miljø</h3><ul><li>Engangscontainer; <code>-ReplaceContainer</code> gjenskaper den på minutter</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="extension">
+  <div class="wrap">
+    <p class="eyebrow">Visual Studio-utvidelse</p>
+    <h2>Bygg i Visual Studio, kjør i containeren</h2>
+    <p class="intro"><b>D365 FinOps on Docker Tools</b> kobler UDE-en du allerede bruker i Visual Studio til helperens instanser. Den finner containeren som kjører nøyaktig UDE-ens applikasjons- og plattformversjon, publiserer hvert vellykket bygg dit og holder databasen oppdatert. Ingenting må settes opp.</p>
+    <div class="grid g3">
+      <div class="card accent"><div class="ico devops"></div><h3>Deploy etter hvert bygg</h3><p>Et vellykket bygg, fra et prosjekt eller fra <i>Build models</i>, går til AOS uten å starte containeren på nytt: bare endrede filer klargjøres, app-poolen byttes, og en mislykket helsesjekk rulles tilbake.</p></div>
+      <div class="card accent"><div class="ico mod"></div><h3>Blander aldri plattformer</h3><p>Hvert bygg registreres med UDE, plattform og SHA-256 for assemblyen. En pakke kompilert med en annen plattform, eller endret etter bygget, avvises før noe stoppes.</p></div>
+      <div class="card accent"><div class="ico d365"></div><h3>Databasesynkronisering</h3><p>Tre valg: bare endrede tilpasninger, alle tilpasninger eller full synkronisering (rundt 21 minutter med parallell synk). Bare isolerte <code>D365Exp_*</code>-databaser berøres.</p></div>
+      <div class="card accent"><div class="ico dev"></div><h3>D365 Docker-panelet</h3><p>Start, stopp og start AOS på nytt og deploy fra et verktøyvindu. Fanene viser pakkestatus, miljøet (database, adresse, sertifikat, versjoner), byggvalg og logger. Batch kan slås av for å frigjøre rundt 1,5 GB.</p></div>
+      <div class="card accent"><div class="ico env"></div><h3>Miljøer fra Visual Studio</h3><p><i>Create environment</i> fyller ut <code>New-D365FoInstance</code> for UDE-ens eksakte versjon. <i>Start</i> starter SQL Server, Docker og containeren, og venter til AOS svarer.</p></div>
+      <div class="card accent"><div class="ico docker"></div><h3>Ikon i systemstatusfeltet</h3><p>Styr containeren med Visual Studio lukket: start, stopp, omstart, deploy, synk og logger fra varslingsområdet, med en statusprikk. Visual Studio og ikonet kjører aldri to operasjoner samtidig.</p></div>
+    </div>
+    <p class="highlight">Installer den med <code>.\Install-D365FoVsExtension.ps1</code>, som laster ned nyeste <code>.vsix</code> fra releases og sjekker SHA-256, eller åpne <code>.vsix</code>-filen selv. Krever Visual Studio 2022 eller 2026 med Dynamics 365 F&amp;O-verktøyene (UDE). Innstillingene finnes under <i>Tools &gt; Options &gt; D365 FinOps on Docker</i>.</p>
+    <div class="btns" style="margin-top:22px">
+      <a class="btn primary" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">Last ned utvidelsen</a>
+      <a class="btn outline" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/blob/main/vs-extension/README.md">Full veiledning for utvidelsen</a>
     </div>
   </div>
 </section>

@@ -28,6 +28,7 @@ header.hero{background:radial-gradient(1200px 500px at 80% -10%,rgba(0,183,195,.
 .btn{display:inline-block;padding:11px 20px;border-radius:8px;font-weight:600;text-decoration:none;font-size:.97rem}
 .btn.primary{background:var(--cyan);color:var(--navy)}
 .btn.ghost{border:1px solid rgba(255,255,255,.45);color:#fff}
+.btn.outline{border:1px solid var(--navy);color:var(--navy)}
 .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
 .pill{font-size:.85rem;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#dce6fa}
 
