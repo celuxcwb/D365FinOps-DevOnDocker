@@ -29,7 +29,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _title = new() { Enabled = false };
     private readonly ToolStripMenuItem _detail = new() { Enabled = false };
-    private readonly ToolStripMenuItem _start, _stop, _restart, _browser, _deploy, _sync, _containerLogs, _folder, _startup;
+    private readonly ToolStripMenuItem _start, _stop, _restart, _browser, _deploy, _sync, _containerLogs, _folder, _rename, _startup;
     private readonly System.Threading.Timer _poll;
     private int _polling;
     private DockerInstance? _instance;
@@ -56,6 +56,7 @@ internal sealed class TrayContext : ApplicationContext
         _sync.DropDownItems.Add(new ToolStripMenuItem("Full...", null, (_, _) => FullSync()));
         _containerLogs = Item("Container logs", () => DeploymentRunner.ShowLogsAsync(openOutputWindow: true));
         _folder = new ToolStripMenuItem("Open instance folder", null, (_, _) => { if (_instance != null) Open(_instance.RootPath); });
+        _rename = new ToolStripMenuItem("Rename...", null, (_, _) => Rename());
         _startup = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup());
 
         _menu.Items.AddRange(new ToolStripItem[]
@@ -63,7 +64,9 @@ internal sealed class TrayContext : ApplicationContext
             _title, _detail, new ToolStripSeparator(),
             _start, _stop, _restart, _browser, new ToolStripSeparator(),
             _deploy, _sync, new ToolStripSeparator(),
-            new ToolStripMenuItem("Show log", null, (_, _) => Log.ShowWindow()), _containerLogs, _folder, new ToolStripSeparator(),
+            new ToolStripMenuItem("Show log", null, (_, _) => Log.ShowWindow()), _containerLogs, _folder, _rename, new ToolStripSeparator(),
+            new ToolStripMenuItem("Resource usage...", null, (_, _) => ShowOnce<ResourceUsageForm>()),
+            new ToolStripMenuItem("About", null, (_, _) => ShowOnce<AboutForm>()), new ToolStripSeparator(),
             _startup, new ToolStripMenuItem("Exit", null, (_, _) => ExitThread())
         });
         _menu.Opening += (_, _) => UpdateMenu();
@@ -112,6 +115,25 @@ internal sealed class TrayContext : ApplicationContext
                 "For your own changes, Changed customizations is usually enough. Run the full sync?", MessageBoxButtons.OKCancel) == DialogResult.OK)
             Host.RunInBackground(() => DeploymentRunner.SyncDatabaseAsync(SyncScope.Full), "Full sync");
     }
+
+    /// <summary>Opens the window, or brings forward the one already open.</summary>
+    private static void ShowOnce<T>() where T : Form, new()
+    {
+        foreach (Form open in Application.OpenForms)
+            if (open is T existing) { existing.Activate(); return; }
+        var form = new T();
+        form.FormClosed += (_, _) => form.Dispose();
+        form.Show();
+    }
+
+    private void Rename()
+    {
+        if (_instance == null || !RenameForm.ShowFor(_instance)) return;
+        _poll.Change(TimeSpan.Zero, PollEvery); // reads the instance, and so the alias, again
+    }
+
+    /// <summary>The alias when there is one, else the instance name.</summary>
+    private static string Label(DockerInstance instance) => instance.Alias.Length > 0 ? instance.Alias : instance.Name;
 
     private void OpenBrowser()
     {
@@ -169,15 +191,16 @@ internal sealed class TrayContext : ApplicationContext
     private void ShowState()
     {
         if (_instance == null) SetIcon(Color.Gray, "D365 Docker: " + _problem);
-        else SetIcon(_state == "running" ? Color.ForestGreen : Color.Gray, $"D365 Docker: {_instance.Name} {_state}");
+        else SetIcon(_state == "running" ? Color.ForestGreen : Color.Gray, $"D365 Docker: {Label(_instance)} {_state}");
     }
 
     private void UpdateMenu()
     {
         var busy = DeploymentRunner.IsBusy;
         var running = _state == "running";
-        _title.Text = _instance == null ? "No container" : $"{_instance.Name}: {(busy ? DeploymentRunner.CurrentOperation + "..." : _state)}";
-        _detail.Text = _instance == null ? Shorten(_problem) : $"{_instance.ApplicationVersion} / {_instance.PlatformVersion}  {_instance.Url}";
+        _title.Text = _instance == null ? "No container" : $"{Label(_instance)}: {(busy ? DeploymentRunner.CurrentOperation + "..." : _state)}";
+        _detail.Text = _instance == null ? Shorten(_problem)
+            : (_instance.Alias.Length > 0 ? _instance.Name + "  ·  " : string.Empty) + $"{_instance.ApplicationVersion} / {_instance.PlatformVersion}  {_instance.Url}";
         var has = _instance != null;
         _start.Enabled = has && !busy && !running;
         _stop.Enabled = has && !busy && running;
@@ -185,6 +208,7 @@ internal sealed class TrayContext : ApplicationContext
         _browser.Enabled = has && running;
         _containerLogs.Enabled = has && !busy;
         _folder.Enabled = has && Directory.Exists(_instance?.RootPath);
+        _rename.Enabled = has;
         _startup.Checked = StartsWithWindows();
     }
 

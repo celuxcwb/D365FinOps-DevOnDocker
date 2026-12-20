@@ -28,14 +28,14 @@ A package is deployed only when the instance does not run its newest build yet, 
 
 ## The D365 Docker panel
 
-*Extensions > Dynamics 365 > Docker > D365 Docker Panel* (also *View > Other Windows > D365 Docker Panel*) opens as a tab next to the Output window. The same menu has *Open https://&lt;host&gt;:&lt;port&gt;/ in Browser*, which opens the environment the builds go to. Like Visual Studio's own tool windows it has:
+*Extensions > Dynamics 365 > Docker > D365 Docker Panel* (also *View > Other Windows > D365 Docker Panel*) opens as a tab next to the Output window. The same menu has *Open https://&lt;host&gt;:&lt;port&gt;/ in Browser*, which opens the environment the builds go to; *Resource Usage...*, the memory of the container (whole, AOS, Batch, other processes) and of the SQL Server on this machine, read only when the window opens or on *Refresh*; and *About D365 FinOps on Docker*, with the version and links to the project site and GitHub. Like Visual Studio's own tool windows it has:
 
 - **A toolbar:** *Start*, *Stop*, *Restart AOS*, *Deploy* (with the number of packages waiting), refresh and open in the browser. Buttons that do not apply are greyed out, and their tooltip says why.
 - **One line saying where builds go:** the container (a list when several fit the UDE), its state and the UDE with its versions. Under it, the last thing that happened.
 - **Tabs:**
   - *Status*: problems, and for each package its last build for this container and whether the container runs it. When a package cannot be deployed, one line says why and what to do, for example that it was last built with another platform's UDE.
   - *Environment*: what the instance was created from and connects to, read from the helper's files (never a password):
-    - *Container*: instance, container, image, database sync at creation, creation time.
+    - *Container*: instance, display name (with *Rename...*), container, image, database sync at creation, creation time. The display name is only a label for the panel and the tray, kept in `Environments\instance-aliases.json`; the container, its folder, volume and database keep the instance's name.
     - *Database*: the host SQL Server and its service state (with *Start SQL Server*), the database, the database it was copied from (Microsoft's Empty Data when none was given) and the SQL login.
     - *Address and certificate*: the address, whether the host name points to this machine (with *Add to hosts file*), and whether the certificate is trusted (with *Trust*, for your Windows user only, as the helper's `Register-D365FoTls.ps1`).
     - *Versions and folders*, and **Run Batch in this container**. Off frees about 1.5 GB and makes AOS restarts faster, but batch jobs do not run. The choice is kept per instance, so it can be set while the container is stopped: it is applied at once when the container runs, otherwise when *Start* starts it. Turning Batch on takes a few minutes while it loads the metadata; the AOS keeps running.
@@ -110,7 +110,7 @@ The partial syncs use `SyncEngine.exe -syncmode=partiallist` with the container'
 *Extensions > Dynamics 365 > Docker > Show Tray Icon* starts a small tray app that ships with the extension, so the container can be
 handled with Visual Studio closed. It follows the same container as the extension: the instance chosen for the UDE that Visual Studio
 builds with. Its menu: Start and Stop environment, Restart AOS, Open in browser (also a double-click on the icon), Deploy latest builds,
-Sync database (changed, all customizations, full), the operations' log, the container logs, the instance folder, and *Start with
+Sync database (changed, all customizations, full), the operations' log, the container logs, the instance folder, *Rename...* (the same display name as the panel), *Resource usage...*, *About*, and *Start with
 Windows*. The icon is the project logo with a status dot: green while the container runs, grey (logo in grey too) when it is stopped or not found, and orange during an operation; a balloon
 tells how an operation ended.
 

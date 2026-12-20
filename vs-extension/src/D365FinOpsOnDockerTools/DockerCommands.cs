@@ -47,6 +47,16 @@ internal static class DockerCommands
         Add(commandService, PackageIds.RefreshAosCommand, DeploymentRunner.RefreshAsync, "Restart Docker AOS");
         Add(commandService, PackageIds.ViewAosLogsCommand, DeploymentRunner.ShowLogsAsync, "Docker AOS logs");
         Add(commandService, PackageIds.ShowTrayCommand, () => { TrayApp.Show(); return Task.CompletedTask; }, "Show tray icon");
+        Add(commandService, PackageIds.ResourceUsageCommand, async () =>
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            ResourceUsageDialog.ShowWindow();
+        }, "Resource usage");
+        Add(commandService, PackageIds.AboutCommand, async () =>
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            AboutDialog.ShowWindow();
+        }, "About");
         Add(commandService, PackageIds.ShowEnvironmentManagerCommand,
             () => package.ShowToolWindowAsync(typeof(EnvironmentManagerToolWindow), 0, true, package.DisposalToken),
             "Open D365 Docker panel");

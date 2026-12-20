@@ -29,6 +29,9 @@
       <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" priority="0x0200">
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
       </Group>
+      <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerInfoGroup" priority="0x0250">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerMenu" />
+      </Group>
       <!-- Right-click on a project or on the solution: where a developer already builds -->
       <Group guid="guidD365FinOpsOnDockerToolsCmdSet" id="ProjectContextGroup" priority="0x0110">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
@@ -103,6 +106,14 @@
         <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerContainerGroup" />
         <Strings><ButtonText>D365 Docker Panel</ButtonText></Strings>
       </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="ResourceUsageCommand" priority="0x0100" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerInfoGroup" />
+        <Strings><ButtonText>Resource Usage...</ButtonText></Strings>
+      </Button>
+      <Button guid="guidD365FinOpsOnDockerToolsCmdSet" id="AboutCommand" priority="0x0101" type="Button">
+        <Parent guid="guidD365FinOpsOnDockerToolsCmdSet" id="DockerInfoGroup" />
+        <Strings><ButtonText>About D365 FinOps on Docker</ButtonText></Strings>
+      </Button>
     </Buttons>
   </Commands>
   <CommandPlacements>
@@ -144,6 +155,9 @@
       <IDSymbol name="CreateEnvironmentCommand" value="0x0108" />
       <IDSymbol name="OpenInBrowserCommand" value="0x0109" />
       <IDSymbol name="ShowTrayCommand" value="0x010D" />
+      <IDSymbol name="ResourceUsageCommand" value="0x010E" />
+      <IDSymbol name="AboutCommand" value="0x010F" />
+      <IDSymbol name="DockerInfoGroup" value="0x1036" />
       <IDSymbol name="DeployToDockerCommand" value="0x0100" />
       <IDSymbol name="RefreshAosCommand" value="0x0101" />
       <IDSymbol name="ViewAosLogsCommand" value="0x0102" />

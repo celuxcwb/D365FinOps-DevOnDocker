@@ -13,6 +13,7 @@
     <Version>0.7.0</Version>
     <!-- Project logo (docs/site/img/simbolo.png of the helper repo, dark background made transparent). -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\logo.png" LogicalName="D365FinOpsOnDockerTools.Tray.logo.png" />

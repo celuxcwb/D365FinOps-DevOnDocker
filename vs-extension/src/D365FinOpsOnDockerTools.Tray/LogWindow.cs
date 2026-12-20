@@ -19,7 +19,7 @@ internal sealed class LogWindow : Form
     {
         Text = "D365 FinOps on Docker - log";
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Size = new Size(900, 520);
+        Size = Ui.S(900, 520);
         StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = true;
         Controls.Add(_text);

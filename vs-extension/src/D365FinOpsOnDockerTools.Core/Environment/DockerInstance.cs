@@ -22,6 +22,11 @@ internal sealed class DockerInstance
     public string DatabaseName { get; set; } = string.Empty;
     public string ImageId { get; set; } = string.Empty;
     public string CreatedUtc { get; set; } = string.Empty;
+    /// <summary>The developer's display name for the instance (<see cref="InstanceAliases"/>), or empty.</summary>
+    public string Alias { get; set; } = string.Empty;
+
+    /// <summary>The alias with the instance name, or just the name.</summary>
+    public string DisplayName => Alias.Length > 0 ? $"{Alias} ({Name})" : Name;
 
     public string Url => HttpsPort is 0 or 443 ? $"https://{HostName}/" : $"https://{HostName}:{HttpsPort}/";
 
@@ -32,7 +37,9 @@ internal sealed class DockerInstance
     public string ActiveModelsPath => Path.Combine(ModelsRoot, "active");
     public string PreviousModelsPath => Path.Combine(ModelsRoot, "previous");
 
-    public override string ToString() => $"{Name}  ({ContainerName}, {ApplicationVersion} / {PlatformVersion})";
+    public override string ToString() => Alias.Length > 0
+        ? $"{Alias}  ({Name}, {ApplicationVersion} / {PlatformVersion})"
+        : $"{Name}  ({ContainerName}, {ApplicationVersion} / {PlatformVersion})";
 }
 
 internal sealed class DockerInstanceDiscovery
@@ -48,6 +55,7 @@ internal sealed class DockerInstanceDiscovery
     {
         var result = new List<DockerInstance>();
         if (!Directory.Exists(InstancesRoot)) return result;
+        var aliases = InstanceAliases.Load();
 
         foreach (var directory in Directory.GetDirectories(InstancesRoot))
         {
@@ -68,7 +76,8 @@ internal sealed class DockerInstanceDiscovery
                     PlatformVersion = json.Platform ?? string.Empty,
                     DatabaseName = json.Database ?? string.Empty,
                     ImageId = json.ImageId ?? string.Empty,
-                    CreatedUtc = json.CreatedUtc ?? string.Empty
+                    CreatedUtc = json.CreatedUtc ?? string.Empty,
+                    Alias = aliases.TryGetValue(Path.GetFileName(directory), out var alias) ? alias : string.Empty
                 });
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is SerializationException)

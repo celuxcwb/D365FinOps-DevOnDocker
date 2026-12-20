@@ -338,6 +338,7 @@ internal sealed class EnvironmentManagerControl : UserControl
 
     private void Show(EnvironmentSnapshot snapshot)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         var environment = snapshot.Environment;
         var config = environment?.Config;
         _ude.Text = config == null ? string.Empty : $"UDE {config.EnvironmentName} · {config.ApplicationVersion} · platform {config.PlatformVersion}";
@@ -350,7 +351,8 @@ internal sealed class EnvironmentManagerControl : UserControl
         _loading = false;
 
         var instance = environment?.Instance;
-        _instanceName.Text = candidates.Count <= 1 ? instance?.Name ?? string.Empty : string.Empty;
+        _instanceName.Text = candidates.Count <= 1 ? instance?.DisplayName ?? string.Empty : string.Empty;
+        _instanceName.ToolTip = instance == null ? null : $"Instance {instance.Name}, container {instance.ContainerName}";
         _instanceName.Visibility = _instanceName.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         _state.Children.Clear();
@@ -380,6 +382,7 @@ internal sealed class EnvironmentManagerControl : UserControl
     /// </summary>
     private void ShowDetails(EnvironmentSnapshot snapshot, ActiveEnvironment? environment, DockerInstance? instance)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         _details.Children.Clear();
         if (instance == null)
         {
@@ -390,6 +393,10 @@ internal sealed class EnvironmentManagerControl : UserControl
 
         var container = DetailSection("Container");
         AddDetail(container, "Instance", Text(instance.Name));
+        var rename = Link("Rename...", () => { ThreadHelper.ThrowIfNotOnUIThread(); RenameInstance(instance); });
+        rename.Margin = new Thickness(10, 0, 0, 0);
+        rename.ToolTip = "Gives the instance a display name for the panel and the tray. The container, folder, volume and database keep their names.";
+        AddDetail(container, "Display name", Row(Text(instance.Alias.Length > 0 ? instance.Alias : "-"), rename));
         AddDetail(container, "Container", Text(instance.ContainerName));
         AddDetail(container, "Image", Text(d == null || d.Image.Length == 0 ? "-" : ShortImage(d.Image)), d?.Image);
         if (d != null && d.Sync.Length > 0) AddDetail(container, "Database sync at creation", Text(d.Sync));
@@ -568,6 +575,12 @@ internal sealed class EnvironmentManagerControl : UserControl
             ShowMessage("Could not save the choice: " + ex.Message, ErrorBrush);
         }
         RefreshStatus();
+    }
+
+    private void RenameInstance(DockerInstance instance)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (RenameInstanceDialog.ShowFor(instance)) RefreshStatus();
     }
 
     private static void CreateEnvironment() => SafeFireAndForget.Run(async () =>
