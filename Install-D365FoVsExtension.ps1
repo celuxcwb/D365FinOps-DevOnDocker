@@ -2,7 +2,7 @@
 param(
     # Local .vsix to install. Default: the extension of a GitHub release of this project, checked against its SHA256SUMS.txt.
     [string]$Path,
-    # Release tag (e.g. v0.2.1-alpha). Default: the newest release, pre-releases included.
+    # Release tag (e.g. v0.3.0-alpha). Default: the newest release with the extension, pre-releases included.
     [string]$Release,
     [ValidatePattern('^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$')][string]$Repository = 'celuxcwb/D365FinOps-DevOnDocker'
 )
@@ -27,13 +27,18 @@ if ($Path) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $headers = @{ 'User-Agent' = 'D365FinOps-DevOnDocker'; Accept = 'application/vnd.github+json' }
     try {
-        $releases = @(Invoke-RestMethod "https://api.github.com/repos/$Repository/releases?per_page=20" -Headers $headers -UseBasicParsing)
+        # Windows PowerShell returns a JSON array as one object: unrolled with ForEach-Object.
+        $releases = @(Invoke-RestMethod "https://api.github.com/repos/$Repository/releases?per_page=30" -Headers $headers -UseBasicParsing |
+            ForEach-Object { $_ })
     } catch {
         throw "The releases of $Repository could not be read ($($_.Exception.Message)). Download the .vsix from the release page and pass -Path."
     }
-    $rel = $releases | Where-Object { -not $_.draft -and (-not $Release -or $_.tag_name -eq $Release) } | Select-Object -First 1
-    if (-not $rel) { throw "Release $(if ($Release) { $Release } else { '(newest)' }) not found in $Repository." }
-    $asset = $rel.assets | Where-Object { $_.name -match '^D365FinOpsOnDockerTools-[0-9.]+\.vsix$' } | Select-Object -First 1
+    $vsixPattern = '^D365FinOpsOnDockerTools-[0-9.]+\.vsix$'
+    # Without -Release: the newest release that carries the extension (helper-only releases have no .vsix).
+    $rel = $releases | Where-Object { -not $_.draft -and $(if ($Release) { $_.tag_name -eq $Release } else { @($_.assets | Where-Object name -match $vsixPattern).Count -gt 0 }) } |
+        Select-Object -First 1
+    if (-not $rel) { throw $(if ($Release) { "Release $Release not found in $Repository." } else { "No release of $Repository has a D365FinOpsOnDockerTools-*.vsix." }) }
+    $asset = $rel.assets | Where-Object { $_.name -match $vsixPattern } | Select-Object -First 1
     $sums = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
     if (-not $asset) { throw "Release $($rel.tag_name) has no D365FinOpsOnDockerTools-*.vsix." }
     if (-not $sums) { throw "Release $($rel.tag_name) has no SHA256SUMS.txt to check the .vsix against." }
