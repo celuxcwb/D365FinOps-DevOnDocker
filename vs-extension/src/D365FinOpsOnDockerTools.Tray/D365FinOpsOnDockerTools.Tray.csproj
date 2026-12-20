@@ -10,7 +10,7 @@
     <AssemblyName>D365FinOpsOnDockerTools.Tray</AssemblyName>
     <AssemblyTitle>D365 FinOps on Docker - tray</AssemblyTitle>
     <Product>D365FinOpsOnDockerTools</Product>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <!-- Project logo (docs/site/img/simbolo.png of the helper repo, dark background made transparent). -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
