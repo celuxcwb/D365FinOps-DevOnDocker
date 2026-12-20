@@ -40,7 +40,7 @@ function Get-D365Fingerprint([Parameter(Mandatory)][Collections.IDictionary]$Inp
 }
 
 # Readable list of the inputs that differ between a recorded step and this run ("httpsPort 23449 -> 23450").
-function Compare-D365Inputs([object]$Recorded, [Parameter(Mandatory)][Collections.IDictionary]$Current) {
+function Compare-D365Input([object]$Recorded, [Parameter(Mandatory)][Collections.IDictionary]$Current) {
     $old = @{}
     if ($Recorded) { foreach ($p in $Recorded.PSObject.Properties) { $old[$p.Name] = @($p.Value) -join ',' } }
     foreach ($k in ($Current.Keys | Sort-Object)) {

@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '', Justification = 'The password comes from a secrets file readable only by its owner, SYSTEM and Administrators; the cmdlet that consumes it needs a SecureString.')]
+param()
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $mountedWebRoot = 'C:\D365Source\WebRoot'

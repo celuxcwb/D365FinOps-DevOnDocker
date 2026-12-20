@@ -111,7 +111,7 @@ if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     Add-Check 'Azure CLI' 'az' 'Pass' "azure-cli $azv"
     $acct = Invoke-D365Native az @('account', 'show', '--query', 'tenantId', '-o', 'tsv')
     if ($acct.ExitCode -eq 0) { Add-Check 'Azure CLI' 'Signed in' 'Pass' 'az account show works' }
-    else { Add-Check 'Azure CLI' 'Signed in' 'Fail' 'not signed in' "az login (the account needs LCS access; it is used for the official downloads only)." }
+    else { Add-Check 'Azure CLI' 'Signed in' 'Fail' 'not signed in' "az login --allow-no-subscriptions (the account needs LCS access, not an Azure subscription; it is used for the official downloads only)." }
 }
 
 # ------------------------------------------------------------------ SQL Server
@@ -183,15 +183,15 @@ if ($rootDrive -ne $udeDrive) {
 } else { Add-Check 'Storage' 'Same volume' 'Pass' "$root and UDE on $rootDrive (NTFS)" }
 if ($vol) {
     $freeGb = [math]::Round($vol.SizeRemaining / 1GB)
-    if ($freeGb -lt 30) { Add-Check 'Storage' 'Free space' 'Fail' "$freeGb GB free on $rootDrive" 'About 20 GB per cached version, ~5 GB for the base image and the size of each instance database.' }
-    elseif ($freeGb -lt 80) { Add-Check 'Storage' 'Free space' 'Warn' "$freeGb GB free on $rootDrive" '80 GB or more recommended (about 20 GB per cached version plus databases).' }
+    if ($freeGb -lt 30) { Add-Check 'Storage' 'Free space' 'Fail' "$freeGb GB free on $rootDrive" 'Base image ~10 GB, ~2 GB per cached version (the rest is hard-linked to the UDE), ~4 GB for the empty database download, ~4 GB per instance (database + folder), plus room for the sync log.' }
+    elseif ($freeGb -lt 80) { Add-Check 'Storage' 'Free space' 'Warn' "$freeGb GB free on $rootDrive" '80 GB or more recommended: base image ~10 GB, ~2 GB per cached version, ~4 GB per instance, plus room for the sync log and new UDE versions (~22 GB each).' }
     else { Add-Check 'Storage' 'Free space' 'Pass' "$freeGb GB free on $rootDrive" }
 }
 
 # ------------------------------------------------------------------ Configuration
 $cfgPath = Join-Path $root 'config.json'
 $missing = @('lcsProjectId', 'aadTenantId', 'aadTenantGuid', 'aadApplicationId', 'adminPrincipal') | Where-Object { -not $config.$_ }
-if ($missing) { Add-Check 'Configuration' 'config.json' 'Fail' "missing: $($missing -join ', ')" "Fill them in $cfgPath (see README: config.json)." }
+if ($missing) { Add-Check 'Configuration' 'config.json' 'Fail' "missing: $($missing -join ', ')" "Fill them in $cfgPath$(if (-not (Test-Path -LiteralPath $cfgPath)) { ' (the file does not exist yet)' }): docs\entra-app-registration.md, sections 1 and 3, says where each value comes from." }
 else { Add-Check 'Configuration' 'config.json' 'Pass' $cfgPath }
 
 # ------------------------------------------------------------------ Network

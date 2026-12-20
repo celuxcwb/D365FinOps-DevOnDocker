@@ -46,6 +46,9 @@ $groups = @(
 )
 function Get-RelativePath($entryName, $prefix) { [Uri]::UnescapeDataString($entryName.Substring($prefix.Length)).Replace('/', '\') }
 
+# Whether this run finds the cache already complete: the stage figures then describe the run that built it.
+$alreadyCached = [bool]($state.stages.lcs -and $state.stages.webroot -and $state.stages.packages)
+
 if (-not $state.stages.lcs) {
     Write-D365Info "Resolving the official package of $Application in the LCS Shared Asset Library"
     $token = Get-D365AzToken 'https://lcsapi.lcs.dynamics.com'
@@ -165,4 +168,6 @@ if (-not $state.stages.packages) {
     ReusedEntries = $lcs.reusedEntries
     Entries = $lcs.entries
     Modules = $state.stages.packages.modules
+    AlreadyCached = $alreadyCached
+    BuiltUtc = $lcs.completedUtc
 }

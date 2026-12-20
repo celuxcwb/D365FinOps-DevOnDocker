@@ -1,0 +1,45 @@
+# Backlog
+
+Open work on the helper (scripts and PowerShell module). The Visual Studio extension keeps its own list in
+[vs-extension/README.md](../vs-extension/README.md). Suggested order: 1, then 3, then 2.
+
+## Next release
+
+1. **Release v0.4.0-alpha.** v0.3.0-alpha shipped the extension only. Tag the resume checkpoints and the
+   `D365FinOps.DevOnDocker` module, bump the module to 0.4.0 so its version follows the release, and attach the
+   scripts zip, the `.nupkg` and `SHA256SUMS.txt`.
+2. **Publish the module to the PowerShell Gallery,** so `Install-Module D365FinOps.DevOnDocker` works as with
+   d365fo.tools. Needs the maintainer's API key; a published version is public and can only be unlisted.
+
+## Validation still missing
+
+3. **Clean machine run:** Windows 11 with no optional features, from `Test-D365FoPrerequisites` to the first
+   healthy instance.
+4. **Resume paths not exercised yet:** dropping a database copy that stopped midway, resuming with custom models,
+   and a container that never becomes healthy.
+5. **Real installs:** `Install-D365FoVsExtension` downloading and installing a release, and `Install-Module` from
+   the Gallery.
+
+## User experience
+
+6. **`Rename-D365FoInstance`.** `Get-D365FoInstance` and `Remove-D365FoInstance` exist; renaming does not. The
+   name is in the container, the folder, the volume and the bind mounts, so a rename recreates the container. The
+   extension's display names may be enough; decide after they ship.
+7. **Read settings from the environment.** Take the tenant, admin user and module exclusions from `az` and the
+   UDE's XPPConfig instead of asking for them.
+8. **Custom code cache.** Reduce the chance of a stale build reaching an instance (compiled models reused after
+   the sources changed outside the recorded fingerprint).
+9. **Helper path for the extension.** The extension looks for the scripts in fixed clone locations; installed as
+    a module they live in a versioned folder. The extension should ask `Get-D365FoHelperPath`.
+
+## Project engineering
+
+10. **CI on GitHub Actions:** Pester, the public repository hygiene checks and the module build on every push.
+11. **Release script:** tag, scripts zip, `.vsix`, `.nupkg`, hashes and release notes in one command.
+
+## Manual steps for maintainers
+
+- Register the redirect URI of each new port (`https://<host>:<port>/`) in the Entra app registration; see
+  [entra-app-registration.md](entra-app-registration.md).
+- Keep the repository public before announcing a release: the site (GitHub Pages) and the release downloads are
+  not reachable while it is private.

@@ -123,7 +123,7 @@ try {
         elseif ($sameContainer -and $cpContainer.fingerprint -eq (Get-D365Fingerprint $containerInputs)) { $containerAction = 'reuse' }
         else {
             # Fail fast, before the long steps.
-            $why = if ($sameContainer) { 'it was created with other settings: ' + ((Compare-D365Inputs $cpContainer.inputs $containerInputs) -join '; ') }
+            $why = if ($sameContainer) { 'it was created with other settings: ' + ((Compare-D365Input $cpContainer.inputs $containerInputs) -join '; ') }
                    else { 'no checkpoint of this command records it' }
             throw "Container $container already exists and cannot be resumed ($why). Pass -ReplaceContainer to recreate it (no data is lost), or choose another -Name."
         }
@@ -154,8 +154,13 @@ try {
     Write-D365Step "Version cache $($v.Application)"
     $cache = & (Join-Path $tools 'Update-D365FoCache.ps1') -Application $v.Application -Platform $v.Platform -UdePackages $v.UdePackages `
         -LcsProjectId $config.lcsProjectId -ModuleExclusion $config.moduleExclusion
-    Complete-D365Step ("downloaded {0:N0} MB of a {1:N2} GB package; {2} of {3} entries reused; {4} modules" -f ($cache.DownloadedBytes / 1MB),
-        ($cache.PackageBytes / 1GB), $cache.ReusedEntries, $cache.Entries, $cache.Modules) $cache
+    if ($cache.AlreadyCached) {
+        $built = $(if ($cache.BuiltUtc) { ' since ' + ([DateTime]$cache.BuiltUtc).ToLocalTime().ToString('yyyy-MM-dd HH:mm') } else { '' })
+        Complete-D365Step ("already cached{0}, nothing downloaded; {1} modules" -f $built, $cache.Modules) $cache
+    } else {
+        Complete-D365Step ("downloaded {0:N0} MB of a {1:N2} GB package; {2} of {3} entries reused from other cached builds; {4} modules" -f ($cache.DownloadedBytes / 1MB),
+            ($cache.PackageBytes / 1GB), $cache.ReusedEntries, $cache.Entries, $cache.Modules) $cache
+    }
 
     # ---------------------------------------------------------------- 4
     Write-D365Step "Database $Database"
@@ -403,7 +408,7 @@ try {
                     }
                 }
             }
-            $out = Receive-Job $job; Remove-Job $job
+            $null = Receive-Job $job; Remove-Job $job
             $log = Get-ChildItem $syncLogDir -Filter 'syncengine-*.stdout.log' | Sort-Object LastWriteTime | Select-Object -Last 1
             if (Select-String -LiteralPath $log.FullName -Pattern 'Success: yes' -Quiet) { break }
             $retryable = Select-String -LiteralPath $log.FullName -Pattern 'Should retry\?: yes' -Quiet

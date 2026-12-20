@@ -157,7 +157,7 @@ Describe 'Resume checkpoints' {
         $b.httpsPort = 2
         Get-D365Fingerprint $a | Should Not Be (Get-D365Fingerprint $b)
         $recorded = [pscustomobject]@{ hostname = 'h'; httpsPort = 1; customModels = @('A') }
-        @(Compare-D365Inputs $recorded $b) | Should Be @('httpsPort 1 -> 2')
+        @(Compare-D365Input $recorded $b) | Should Be @('httpsPort 1 -> 2')
     }
     It 'changes the folder hash when a file is added or edited, not when nothing changes' {
         New-Item -ItemType Directory -Path "$dir\src\Sub" -Force | Out-Null
@@ -172,6 +172,44 @@ Describe 'Resume checkpoints' {
         Get-D365FolderHash "$dir\missing" | Should Be ''
     }
     Remove-Item $dir -Recurse -Force
+}
+
+Describe 'Get-D365FoInstance / Remove-D365FoInstance' {
+    # A fake root with descriptors only: nothing here exists in Docker or SQL Server.
+    $fake = New-TestDir 'instances'
+    $saved = $env:D365FO_ROOT
+    $env:D365FO_ROOT = $fake
+    function New-FakeInstance($n, $db) {
+        New-Item -ItemType Directory -Path "$fake\Instances\$n\instance" -Force | Out-Null
+        [ordered]@{ container = "d365fo-pester-$n"; database = $db; storageVolume = "d365fo-pester-$n-storage"
+            hostname = 'pester.ondocker.local'; httpsPort = 1; application = '10.0.1.1'; platform = '7.0.1.1'
+            createdUtc = '2026-01-01T00:00:00Z' } | ConvertTo-Json | Set-Content "$fake\Instances\$n\instance\deployment.json"
+    }
+    New-FakeInstance 'pa' 'D365Exp_PesterShared'
+    New-FakeInstance 'pb' 'D365Exp_PesterShared'
+    New-FakeInstance 'pc' 'AxDB'
+    New-FakeInstance 'pd' 'D365Exp_PesterOwn'
+    New-Item -ItemType Directory -Path "$fake\Instances\not-an-instance" -Force | Out-Null
+
+    It 'lists only folders with a deployment descriptor' {
+        $list = @(& (Join-Path $tools 'Get-D365FoInstance.ps1'))
+        ($list.Name -join ',') | Should Be 'pa,pb,pc,pd'
+        ($list | Where-Object Name -eq 'pd').Url | Should Be 'https://pester.ondocker.local:1/'
+        @(& (Join-Path $tools 'Get-D365FoInstance.ps1') -Name 'p[ab]').Count | Should Be 2
+    }
+    It 'keeps a database another instance uses, and never one outside D365Exp_*' {
+        $shared = & (Join-Path $tools 'Remove-D365FoInstance.ps1') -Name pa -WhatIf 6>&1 | Out-String -Width 500
+        $shared | Should Match 'D365Exp_PesterShared would be kept \(also used by pb\)'
+        $shared | Should Match 'covers: container d365fo-pester-pa, volume d365fo-pester-pa-storage, folder'
+        & (Join-Path $tools 'Remove-D365FoInstance.ps1') -Name pc -WhatIf 6>&1 | Out-String -Width 500 | Should Match 'AxDB would be kept \(not a D365Exp_\* database\)'
+        & (Join-Path $tools 'Remove-D365FoInstance.ps1') -Name pd -WhatIf 6>&1 | Out-String -Width 500 | Should Match 'database D365Exp_PesterOwn'
+        Test-Path "$fake\Instances\pa" | Should Be $true
+    }
+    It 'refuses a name that is not an instance' {
+        { & (Join-Path $tools 'Remove-D365FoInstance.ps1') -Name not-an-instance -WhatIf } | Should Throw
+    }
+    $env:D365FO_ROOT = $saved
+    Remove-Item $fake -Recurse -Force
 }
 
 Describe 'PowerShell module' {
@@ -310,7 +348,9 @@ Describe 'Public repository hygiene' {
             'A6D2B890-53C5-4B2F-9F4B-90BD590C2B46', '82B43B9B-A64C-4715-B499-D71E9CA2BD60', 'FAE04EC0-301F-11D3-BF4B-00C04F79EFBC',
             '34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3', 'EE07FCD2-FE72-4ABA-92E5-2424EAEC9C23',
             # solution: SDK-style project type, and the Core and Tray projects
-            '9A19103F-16F7-4668-BE54-9A1E7A4F7556', '3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01', '7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37'
+            '9A19103F-16F7-4668-BE54-9A1E7A4F7556', '3C1A7E52-9B0D-4E61-8F2A-6D4C5B7E9A01', '7E2B9C14-5A3D-4F86-B1C0-2D9E8F6A4B37',
+            # tray app.manifest: Windows 10/11 supportedOS id (fixed by Windows)
+            '8E0F7A12-BFB3-4FE8-B9A5-48FD50A15A9A'
         $guids = $files | Where-Object { $_.FullName -match '\\vs-extension\\' } |
             Select-String -Pattern '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}' -AllMatches |
             ForEach-Object { $_.Matches.Value } | Where-Object { $allowed -notcontains $_.ToUpper() } | Sort-Object -Unique

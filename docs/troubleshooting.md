@@ -5,6 +5,20 @@ its log in `<root>\Instances\<name>\instance\history.jsonl` and the sync logs in
 
 Run `.\Test-D365FoPrerequisites.ps1` first: most of these show up there as a Warn or Fail with the fix.
 
+## "running scripts is disabled on this system" / "is not digitally signed"
+
+Windows 11 blocks PowerShell scripts by default, and marks files of a downloaded zip as coming from the internet.
+Once per user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+Get-ChildItem -Recurse | Unblock-File      # in the folder of a release zip; not needed for a git clone
+```
+
+## "az login": "No subscriptions found"
+
+The helper needs an account with LCS access, not an Azure subscription: `az login --allow-no-subscriptions`.
+
 ## A run stopped midway (error, reboot, SQL Server or Docker stopped)
 
 Fix the cause, then **run the same command again**, without `-ReplaceContainer`. `New-D365FoInstance.ps1` keeps a

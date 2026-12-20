@@ -109,6 +109,34 @@ prices and habits:
 The VM remains the right choice when you need a shared, always-on environment or a tier-2+ topology; the local
 container is for the individual developer's inner loop.
 
+## From zero to the first instance
+
+The order matters. Each step links to the page with the details.
+
+1. **Machine.** Windows 11 Pro, Enterprise or Education 24H2 or later, 16 GB RAM (24–32 GB recommended) and about
+   120 GB free on a fresh machine (150 GB for a new VM): [docs/prerequisites.md](docs/prerequisites.md#disk-space).
+   A VM needs no nested virtualization with Docker Engine (the default); Docker Desktop needs it.
+2. **The helper.** `git clone https://github.com/celuxcwb/D365FinOps-DevOnDocker`, or the scripts zip of a
+   [release](https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases). Windows 11 blocks scripts by default:
+   run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and, for a downloaded zip,
+   `Get-ChildItem -Recurse | Unblock-File` in its folder.
+3. **Host prerequisites.** `.\Test-D365FoPrerequisites.ps1`, then in an elevated window
+   `.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses` (restart when asked and run it again):
+   [docs/prerequisites.md](docs/prerequisites.md).
+4. **UDE in Visual Studio.** Connect to your Finance and Operations environment and download its assets:
+   [docs/ude-setup.md](docs/ude-setup.md).
+5. **Azure CLI.** `az login --allow-no-subscriptions` with an account that has LCS access (no Azure subscription
+   needed).
+6. **Entra app registration and `config.json`.** Created by you, in a tenant where you may register apps:
+   [docs/entra-app-registration.md](docs/entra-app-registration.md), sections 1 and 3.
+7. **Check.** `.\Test-D365FoPrerequisites.ps1` again, until it reports no `FAIL`.
+8. **First instance.** `.\New-D365FoInstance.ps1`. The first one builds the base image and the version cache,
+   downloads the empty database and synchronizes it: allow one to two hours. Later instances of the same version
+   take minutes.
+9. **Browser.** Trust the certificate with `.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local`
+   (the installer already added the hosts entry), open the URL the run prints and sign in with `adminPrincipal`.
+10. **Visual Studio extension (optional).** `.\Install-D365FoVsExtension.ps1`, with Visual Studio closed.
+
 ## Install
 
 The helper is a PowerShell module, `D365FinOps.DevOnDocker` (Windows PowerShell 5.1). Its commands are the scripts
@@ -122,6 +150,7 @@ From the PowerShell Gallery (not published yet; this is how it will install):
 Install-Module D365FinOps.DevOnDocker -Scope CurrentUser      # the first time Windows may ask to install the NuGet provider
 Test-D365FoPrerequisites
 Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses   # elevated, once
+# az login --allow-no-subscriptions, Entra app registration and config.json: steps 5 and 6 above
 New-D365FoInstance
 Install-D365FoVsExtension                                     # optional: Visual Studio 2022/2026, while it is closed
 ```
@@ -172,6 +201,18 @@ and SQL login), `-Sync Never`, `-Batch Disabled` (lighter and faster, no batch j
 If a run stops midway (an error, a reboot, SQL Server or Docker stopped), run the same command again: it resumes from
 a per-instance checkpoint and reuses the database, compiled models, WebRoot and container that are still valid
 ([docs/troubleshooting.md](docs/troubleshooting.md#a-run-stopped-midway-error-reboot-sql-server-or-docker-stopped)).
+
+## Listing and removing instances
+
+```powershell
+.\tools\Get-D365FoInstance.ps1            # name, container state, URL, versions, database (add -Size for disk use)
+.\tools\Remove-D365FoInstance.ps1 -Name customer-c -WhatIf   # what would be removed
+.\tools\Remove-D365FoInstance.ps1 -Name customer-c           # asks, then removes
+```
+
+`Remove-D365FoInstance` removes the container, its storage volume, the instance folder and its database. The
+database is dropped only when its name starts with `D365Exp_` and no other instance uses it; `-KeepDatabase` keeps it
+anyway. The version cache, the template databases and the runtime scripts are shared and stay.
 
 ## Visual Studio extension
 

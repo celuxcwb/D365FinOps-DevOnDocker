@@ -1,3 +1,4 @@
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '', Justification = 'The password comes from a secrets file readable only by its owner, SYSTEM and Administrators; the cmdlet that consumes it needs a SecureString.')]
 [CmdletBinding()]
 param(
     # Instance secrets folder to (re)write; mounted read-only into the container.
@@ -51,9 +52,9 @@ function New-ExportedCertificate([string]$Subject, [string[]]$DnsName, [string]$
     if ($DnsName) { $p.DnsName = $DnsName }
     $cert = New-SelfSignedCertificate @p
     try {
-        $pwd = New-D365Password
-        Export-PfxCertificate -Cert $cert -FilePath $PfxPath -Password (ConvertTo-SecureString $pwd -AsPlainText -Force) | Out-Null
-        $meta = [ordered]@{ Password = $pwd; Thumbprint = $cert.Thumbprint; NotAfter = $cert.NotAfter.ToString('o'); CreatedUtc = [DateTime]::UtcNow.ToString('o') }
+        $secret = New-D365Password
+        Export-PfxCertificate -Cert $cert -FilePath $PfxPath -Password (ConvertTo-SecureString $secret -AsPlainText -Force) | Out-Null
+        $meta = [ordered]@{ Password = $secret; Thumbprint = $cert.Thumbprint; NotAfter = $cert.NotAfter.ToString('o'); CreatedUtc = [DateTime]::UtcNow.ToString('o') }
         if ($Extra) { foreach ($k in $Extra.Keys) { $meta[$k] = $Extra[$k] } }
         $meta | ConvertTo-Json | Set-Content -LiteralPath $JsonPath -Encoding UTF8
         $cert
@@ -70,11 +71,11 @@ if (-not (Test-Path $sqlLoginPath)) {
     if ([int]($exists | Select-Object -First 1) -gt 0) {
         throw "SQL login $SqlLogin exists but its password is not in $sqlLoginPath. Use -SeedFrom <old secrets folder> or another login name."
     }
-    $pwd = New-D365Password 36
-    $q = "CREATE LOGIN [$SqlLogin] WITH PASSWORD=N'$($pwd.Replace("'", "''"))', CHECK_POLICY=ON"
+    $secret = New-D365Password 36
+    $q = "CREATE LOGIN [$SqlLogin] WITH PASSWORD=N'$($secret.Replace("'", "''"))', CHECK_POLICY=ON"
     & sqlcmd -S localhost -E -b -Q $q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not create the SQL login $SqlLogin." }
-    [ordered]@{ Login = $SqlLogin; Password = $pwd } | ConvertTo-Json | Set-Content $sqlLoginPath -Encoding UTF8
+    [ordered]@{ Login = $SqlLogin; Password = $secret } | ConvertTo-Json | Set-Content $sqlLoginPath -Encoding UTF8
     Write-D365Info "Created the SQL login $SqlLogin"
 }
 
