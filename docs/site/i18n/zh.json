@@ -19,7 +19,7 @@
   "hero.pill1": "日常开发 100% 本地完成",
   "hero.pill2": "每个客户一个容器 + 数据库",
   "hero.pill3": "AOS 约 4 分钟就绪",
-  "hero.pill4": "仓库中不含 Microsoft 二进制文件",
+  "hero.pill4": "二进制文件直接取自 Microsoft 官方仓库",
   "goals.eyebrow": "目标",
   "goals.h2": "把开发循环带回开发者的机器",
   "goals.intro": "本项目的目的是让“修改、编译、测试、调试”的循环在本地完成，只需几秒到几分钟，无需排队等待云端部署，也无需每个项目一台 VM。",

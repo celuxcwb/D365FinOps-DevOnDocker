@@ -5,8 +5,9 @@
 [![PowerShell Gallery](https://img.shields.io/powershellgallery/v/D365FinOps.DevOnDocker?label=PowerShell%20Gallery&include_prereleases)](https://www.powershellgallery.com/packages/D365FinOps.DevOnDocker)
 
 Local Dynamics 365 Finance & Operations AOS containers for developers, built from official sources and the
-active Unified Developer Experience (UDE). MIT licensed. **No Microsoft binaries are shipped here**: the
-runtime is downloaded or linked on your machine, from your own entitlements.
+active Unified Developer Experience (UDE). MIT licensed. **Microsoft binaries are obtained directly from
+Microsoft's official repositories** (UDE, LCS Shared Asset Library, Developer Tools API): they are downloaded or
+linked on your machine, with your own entitlements, and none are stored in this repository.
 
 **Project site:** <https://celuxcwb.github.io/D365FinOps-DevOnDocker/> (English, Português, Español, Norsk, 日本語, 简体中文). Its source is `docs/site/` (template + one JSON per language); regenerate the pages with `docs\site\Build-Site.ps1`.
 

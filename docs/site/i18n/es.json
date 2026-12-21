@@ -19,7 +19,7 @@
   "hero.pill1": "Desarrollo diario 100% local",
   "hero.pill2": "Un contenedor + base de datos por cliente",
   "hero.pill3": "AOS listo en ~4 min",
-  "hero.pill4": "Sin binarios de Microsoft en el repositorio",
+  "hero.pill4": "Binarios obtenidos directamente de los repositorios oficiales de Microsoft",
   "goals.eyebrow": "Objetivos",
   "goals.h2": "Devolver el ciclo de desarrollo a la máquina del desarrollador",
   "goals.intro": "El proyecto existe para que el ciclo “cambiar, compilar, probar, depurar” ocurra en local, en segundos o minutos, sin cola de despliegue en la nube y sin una VM por proyecto.",

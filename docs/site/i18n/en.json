@@ -19,7 +19,7 @@
   "hero.pill1": "100% local day-to-day development",
   "hero.pill2": "One container + database per customer",
   "hero.pill3": "AOS ready in ~4 min",
-  "hero.pill4": "No Microsoft binaries in the repository",
+  "hero.pill4": "Binaries obtained directly from Microsoft's official repositories",
   "goals.eyebrow": "Goals",
   "goals.h2": "Bring the development loop back to the developer's machine",
   "goals.intro": "The project exists so that the “change, compile, test, debug” loop happens locally, in seconds or minutes, with no cloud deploy queue and no VM per project.",

@@ -19,7 +19,7 @@
   "hero.pill1": "100 % lokal utvikling i hverdagen",
   "hero.pill2": "Én container + database per kunde",
   "hero.pill3": "AOS klar på ~4 min",
-  "hero.pill4": "Ingen Microsoft-binærfiler i repositoriet",
+  "hero.pill4": "Binærfiler hentet direkte fra Microsofts offisielle repositorier",
   "goals.eyebrow": "Mål",
   "goals.h2": "Flytte utviklingssløyfen tilbake til utviklerens maskin",
   "goals.intro": "Prosjektet finnes for at sløyfen «endre, kompilere, teste, feilsøke» skal skje lokalt, på sekunder eller minutter, uten distribusjonskø i skyen og uten én VM per prosjekt.",
