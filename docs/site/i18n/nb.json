@@ -151,7 +151,7 @@
   "inst.eyebrow": "Forenklet installasjon",
   "inst.h2": "Få forutsetninger, fire trinn",
   "inst.intro": "Utgangspunkt: en standard Windows 11. Validatoren viser hva som mangler uten å endre noe; installasjonsprogrammet tar seg av det som kan installeres uten tilsyn og kontrollerer signaturen på hvert installasjonsprogram det laster ned.",
-  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB anbefalt), SSD med ~80 GB ledig</li><li>Docker Engine eller Docker Desktop (Windows-containere)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI med <code>az login</code> (LCS-tilgang)</li><li>Visual Studio 2022 + UDE med pakkene distribuert</li><li>En appregistrering i Entra ID (<code>config.json</code>)</li>",
+  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB anbefalt), SSD med ~120 GB ledig</li><li>Docker Engine eller Docker Desktop (Windows-containere)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI med <code>az login</code> (LCS-tilgang)</li><li>Visual Studio 2022 + UDE med pakkene distribuert</li><li>En appregistrering i Entra ID (<code>config.json</code>)</li>",
   "inst.s1h": "Sjekk hva som mangler",
   "inst.s1p": "Uten utvidede rettigheter, endrer ingenting.",
   "inst.s2h": "Installer forutsetningene",

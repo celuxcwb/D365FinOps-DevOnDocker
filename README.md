@@ -2,6 +2,8 @@
 
 ![D365FinOps-DevOnDocker](assets/banner.png)
 
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/v/D365FinOps.DevOnDocker?label=PowerShell%20Gallery&include_prereleases)](https://www.powershellgallery.com/packages/D365FinOps.DevOnDocker)
+
 Local Dynamics 365 Finance & Operations AOS containers for developers, built from official sources and the
 active Unified Developer Experience (UDE). MIT licensed. **No Microsoft binaries are shipped here**: the
 runtime is downloaded or linked on your machine, from your own entitlements.
@@ -116,12 +118,14 @@ The order matters. Each step links to the page with the details.
 1. **Machine.** Windows 11 Pro, Enterprise or Education 24H2 or later, 16 GB RAM (24–32 GB recommended) and about
    120 GB free on a fresh machine (150 GB for a new VM): [docs/prerequisites.md](docs/prerequisites.md#disk-space).
    A VM needs no nested virtualization with Docker Engine (the default); Docker Desktop needs it.
-2. **The helper.** `git clone https://github.com/celuxcwb/D365FinOps-DevOnDocker`, or the scripts zip of a
-   [release](https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases). Windows 11 blocks scripts by default:
-   run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and, for a downloaded zip,
-   `Get-ChildItem -Recurse | Unblock-File` in its folder.
-3. **Host prerequisites.** `.\Test-D365FoPrerequisites.ps1`, then in an elevated window
-   `.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses` (restart when asked and run it again):
+2. **The helper.** Windows 11 blocks scripts by default: run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+   once, then `Install-Module D365FinOps.DevOnDocker -Scope CurrentUser` from the
+   [PowerShell Gallery](https://www.powershellgallery.com/packages/D365FinOps.DevOnDocker). The commands below are
+   then available in any window. Alternatively `git clone` this repository or unzip the scripts of a
+   [release](https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases) (for a zip, also
+   `Get-ChildItem -Recurse | Unblock-File` in its folder) and run the scripts with `.\`.
+3. **Host prerequisites.** `Test-D365FoPrerequisites`, then in an elevated window
+   `Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses` (restart when asked and run it again):
    [docs/prerequisites.md](docs/prerequisites.md).
 4. **UDE in Visual Studio.** Connect to your Finance and Operations environment and download its assets:
    [docs/ude-setup.md](docs/ude-setup.md).
@@ -129,13 +133,13 @@ The order matters. Each step links to the page with the details.
    needed).
 6. **Entra app registration and `config.json`.** Created by you, in a tenant where you may register apps:
    [docs/entra-app-registration.md](docs/entra-app-registration.md), sections 1 and 3.
-7. **Check.** `.\Test-D365FoPrerequisites.ps1` again, until it reports no `FAIL`.
-8. **First instance.** `.\New-D365FoInstance.ps1`. The first one builds the base image and the version cache,
+7. **Check.** `Test-D365FoPrerequisites` again, until it reports no `FAIL`.
+8. **First instance.** `New-D365FoInstance`. The first one builds the base image and the version cache,
    downloads the empty database and synchronizes it: allow one to two hours. Later instances of the same version
    take minutes.
-9. **Browser.** Trust the certificate with `.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local`
+9. **Browser.** Trust the certificate with `Register-D365FoTls -Hostname d365finance.ondocker.local`
    (the installer already added the hosts entry), open the URL the run prints and sign in with `adminPrincipal`.
-10. **Visual Studio extension (optional).** `.\Install-D365FoVsExtension.ps1`, with Visual Studio closed.
+10. **Visual Studio extension (optional).** `Install-D365FoVsExtension`, with Visual Studio closed.
 
 ## Install
 
@@ -144,7 +148,7 @@ of this repository, with the same parameters: `New-D365FoInstance`, `Test-D365Fo
 `Install-D365FoPrerequisites`, `Install-D365FoVsExtension`, `Set-D365FoBatch`, `Register-D365FoTls` and the tools
 listed under [Other scripts](#other-scripts) (`Get-Command -Module D365FinOps.DevOnDocker`).
 
-From the PowerShell Gallery (not published yet; this is how it will install):
+From the [PowerShell Gallery](https://www.powershellgallery.com/packages/D365FinOps.DevOnDocker):
 
 ```powershell
 Install-Module D365FinOps.DevOnDocker -Scope CurrentUser      # the first time Windows may ask to install the NuGet provider
@@ -158,7 +162,7 @@ Install-D365FoVsExtension                                     # optional: Visual
 From a clone, either run the scripts directly (`.\New-D365FoInstance.ps1`, as below) or load the module:
 `Import-Module .\D365FinOps.DevOnDocker.psd1`. `build\Build-D365FoModule.ps1` builds the module folder and package.
 
-Updating the module does not touch existing instances: each container mounts its runtime scripts from a copy under
+Update with `Update-Module D365FinOps.DevOnDocker`. Updating the module does not touch existing instances: each container mounts its runtime scripts from a copy under
 `<root>\runtime\<hash>`, made when the container is created.
 
 ## Prerequisites

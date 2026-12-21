@@ -240,15 +240,16 @@
     <p class="eyebrow">Instalación simplificada</p>
     <h2>Pocos requisitos, cuatro pasos</h2>
     <p class="intro">Punto de partida: un Windows 11 estándar. El validador muestra lo que falta sin cambiar nada; el instalador resuelve lo que se puede instalar de forma desatendida y verifica la firma de cada instalador que descarga.</p>
-    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB de RAM (32 GB recomendados), SSD con ~80 GB libres</li><li>Docker Engine o Docker Desktop (contenedores Windows)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI con <code>az login</code> (acceso a LCS)</li><li>Visual Studio 2022 + UDE con sus paquetes desplegados</li><li>Un registro de aplicación en Entra ID (<code>config.json</code>)</li></ul>
+    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB de RAM (32 GB recomendados), SSD con ~120 GB libres</li><li>Docker Engine o Docker Desktop (contenedores Windows)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI con <code>az login</code> (acceso a LCS)</li><li>Visual Studio 2022 + UDE con sus paquetes desplegados</li><li>Un registro de aplicación en Entra ID (<code>config.json</code>)</li></ul>
     <div class="steps">
-      <div class="step"><div><h3>Comprueba lo que falta</h3><p>Sin elevación, no cambia nada.</p><pre>.\Test-D365FoPrerequisites.ps1</pre></div></div>
-      <div class="step"><div><h3>Instala los requisitos</h3><p>Como administrador. <code>-PlanOnly</code> muestra antes el plan; reinicia si lo pide y vuelve a ejecutarlo.</p><pre>.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses</pre></div></div>
-      <div class="step"><div><h3>Crea la instancia</h3><p>Sin <code>-Version</code>, se usa el build del UDE activo. Cada paso se muestra numerado, con su duración.</p><pre>.\New-D365FoInstance.ps1 -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
+      <div class="step"><div><h3>Comprueba lo que falta</h3><p>Sin elevación, no cambia nada.</p><pre>Install-Module D365FinOps.DevOnDocker -Scope CurrentUser
+Test-D365FoPrerequisites</pre></div></div>
+      <div class="step"><div><h3>Instala los requisitos</h3><p>Como administrador. <code>-PlanOnly</code> muestra antes el plan; reinicia si lo pide y vuelve a ejecutarlo.</p><pre>Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses</pre></div></div>
+      <div class="step"><div><h3>Crea la instancia</h3><p>Sin <code>-Version</code>, se usa el build del UDE activo. Cada paso se muestra numerado, con su duración.</p><pre>New-D365FoInstance -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
       <div class="step"><div><h3>Ábrela en el navegador</h3><p>Una vez por hostname: una entrada en hosts (admin) y confianza en el certificado (tu usuario).</p><pre><span class="c"># como administrador, una vez</span>
 Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 d365finance.ondocker.local"
 <span class="c"># como tu propio usuario</span>
-.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local</pre></div></div>
+Register-D365FoTls -Hostname d365finance.ondocker.local</pre></div></div>
     </div>
     <p style="margin-top:28px">Después instala la extensión <b>D365 FinOps on Docker Tools</b> (<code>.vsix</code> en cada <a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">release</a>): compila en Visual Studio y a continuación se despliega en el contenedor.</p>
   </div>

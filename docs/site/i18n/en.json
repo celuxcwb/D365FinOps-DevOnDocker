@@ -151,7 +151,7 @@
   "inst.eyebrow": "Simplified installation",
   "inst.h2": "Few prerequisites, four steps",
   "inst.intro": "Starting point: a standard Windows 11. The validator shows what is missing without changing anything; the installer handles what can be installed unattended and checks the signature of every installer it downloads.",
-  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB recommended), SSD with ~80 GB free</li><li>Docker Engine or Docker Desktop (Windows containers)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI with <code>az login</code> (LCS access)</li><li>Visual Studio 2022 + UDE with its packages deployed</li><li>An Entra ID app registration (<code>config.json</code>)</li>",
+  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB recommended), SSD with ~120 GB free</li><li>Docker Engine or Docker Desktop (Windows containers)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI with <code>az login</code> (LCS access)</li><li>Visual Studio 2022 + UDE with its packages deployed</li><li>An Entra ID app registration (<code>config.json</code>)</li>",
   "inst.s1h": "Check what is missing",
   "inst.s1p": "No elevation, changes nothing.",
   "inst.s2h": "Install the prerequisites",

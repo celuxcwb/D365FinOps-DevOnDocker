@@ -240,15 +240,16 @@
     <p class="eyebrow">シンプルなインストール</p>
     <h2>少ない前提条件、4 つのステップ</h2>
     <p class="intro">出発点は標準的な Windows 11 です。検証スクリプトは何も変更せずに不足しているものを表示し、インストーラーは無人でインストールできるものを処理し、ダウンロードした各インストーラーの署名を検証します。</p>
-    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2 以降 (x64)</li><li>RAM 16 GB (32 GB 推奨)、空き容量約 80 GB の SSD</li><li>Docker Engine または Docker Desktop (Windows コンテナー)</li><li>SQL Server 2019/2022/2025 Developer</li><li><code>az login</code> 済みの Azure CLI (LCS へのアクセス)</li><li>Visual Studio 2022 + パッケージを展開済みの UDE</li><li>Entra ID のアプリ登録 (<code>config.json</code>)</li></ul>
+    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2 以降 (x64)</li><li>RAM 16 GB (32 GB 推奨)、空き容量約 120 GB の SSD</li><li>Docker Engine または Docker Desktop (Windows コンテナー)</li><li>SQL Server 2019/2022/2025 Developer</li><li><code>az login</code> 済みの Azure CLI (LCS へのアクセス)</li><li>Visual Studio 2022 + パッケージを展開済みの UDE</li><li>Entra ID のアプリ登録 (<code>config.json</code>)</li></ul>
     <div class="steps">
-      <div class="step"><div><h3>不足しているものを確認</h3><p>管理者権限不要で、何も変更しません。</p><pre>.\Test-D365FoPrerequisites.ps1</pre></div></div>
-      <div class="step"><div><h3>前提条件をインストール</h3><p>管理者として実行します。<code>-PlanOnly</code> で先に計画を表示できます。再起動を求められたら再起動し、もう一度実行してください。</p><pre>.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses</pre></div></div>
-      <div class="step"><div><h3>インスタンスを作成</h3><p><code>-Version</code> を省略すると、アクティブな UDE のビルドを使用します。各ステップが番号と所要時間付きで表示されます。</p><pre>.\New-D365FoInstance.ps1 -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
+      <div class="step"><div><h3>不足しているものを確認</h3><p>管理者権限不要で、何も変更しません。</p><pre>Install-Module D365FinOps.DevOnDocker -Scope CurrentUser
+Test-D365FoPrerequisites</pre></div></div>
+      <div class="step"><div><h3>前提条件をインストール</h3><p>管理者として実行します。<code>-PlanOnly</code> で先に計画を表示できます。再起動を求められたら再起動し、もう一度実行してください。</p><pre>Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses</pre></div></div>
+      <div class="step"><div><h3>インスタンスを作成</h3><p><code>-Version</code> を省略すると、アクティブな UDE のビルドを使用します。各ステップが番号と所要時間付きで表示されます。</p><pre>New-D365FoInstance -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
       <div class="step"><div><h3>ブラウザーで開く</h3><p>ホスト名ごとに 1 回: hosts へのエントリ追加 (管理者) と証明書の信頼 (ご自身のユーザー)。</p><pre><span class="c"># 管理者として、1 回だけ</span>
 Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 d365finance.ondocker.local"
 <span class="c"># ご自身のユーザーで</span>
-.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local</pre></div></div>
+Register-D365FoTls -Hostname d365finance.ondocker.local</pre></div></div>
     </div>
     <p style="margin-top:28px">続いて <b>D365 FinOps on Docker Tools</b> 拡張機能 (各<a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">リリース</a>の <code>.vsix</code>) をインストールします。Visual Studio でビルドすると、そのままコンテナーへデプロイされます。</p>
   </div>

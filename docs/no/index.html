@@ -240,15 +240,16 @@
     <p class="eyebrow">Forenklet installasjon</p>
     <h2>Få forutsetninger, fire trinn</h2>
     <p class="intro">Utgangspunkt: en standard Windows 11. Validatoren viser hva som mangler uten å endre noe; installasjonsprogrammet tar seg av det som kan installeres uten tilsyn og kontrollerer signaturen på hvert installasjonsprogram det laster ned.</p>
-    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB anbefalt), SSD med ~80 GB ledig</li><li>Docker Engine eller Docker Desktop (Windows-containere)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI med <code>az login</code> (LCS-tilgang)</li><li>Visual Studio 2022 + UDE med pakkene distribuert</li><li>En appregistrering i Entra ID (<code>config.json</code>)</li></ul>
+    <ul class="req"><li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB RAM (32 GB anbefalt), SSD med ~120 GB ledig</li><li>Docker Engine eller Docker Desktop (Windows-containere)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI med <code>az login</code> (LCS-tilgang)</li><li>Visual Studio 2022 + UDE med pakkene distribuert</li><li>En appregistrering i Entra ID (<code>config.json</code>)</li></ul>
     <div class="steps">
-      <div class="step"><div><h3>Sjekk hva som mangler</h3><p>Uten utvidede rettigheter, endrer ingenting.</p><pre>.\Test-D365FoPrerequisites.ps1</pre></div></div>
-      <div class="step"><div><h3>Installer forutsetningene</h3><p>Som administrator. <code>-PlanOnly</code> viser planen først; start på nytt hvis du blir bedt om det, og kjør igjen.</p><pre>.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses</pre></div></div>
-      <div class="step"><div><h3>Opprett instansen</h3><p>Uten <code>-Version</code> brukes bygget til den aktive UDE-en. Hvert trinn vises nummerert, med varighet.</p><pre>.\New-D365FoInstance.ps1 -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
+      <div class="step"><div><h3>Sjekk hva som mangler</h3><p>Uten utvidede rettigheter, endrer ingenting.</p><pre>Install-Module D365FinOps.DevOnDocker -Scope CurrentUser
+Test-D365FoPrerequisites</pre></div></div>
+      <div class="step"><div><h3>Installer forutsetningene</h3><p>Som administrator. <code>-PlanOnly</code> viser planen først; start på nytt hvis du blir bedt om det, og kjør igjen.</p><pre>Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses</pre></div></div>
+      <div class="step"><div><h3>Opprett instansen</h3><p>Uten <code>-Version</code> brukes bygget til den aktive UDE-en. Hvert trinn vises nummerert, med varighet.</p><pre>New-D365FoInstance -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
       <div class="step"><div><h3>Åpne i nettleseren</h3><p>Én gang per vertsnavn: en oppføring i hosts (admin) og tillit til sertifikatet (din bruker).</p><pre><span class="c"># som administrator, én gang</span>
 Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 d365finance.ondocker.local"
 <span class="c"># som deg selv</span>
-.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local</pre></div></div>
+Register-D365FoTls -Hostname d365finance.ondocker.local</pre></div></div>
     </div>
     <p style="margin-top:28px">Installer deretter utvidelsen <b>D365 FinOps on Docker Tools</b> (<code>.vsix</code> i hver <a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">utgivelse</a>): bygg i Visual Studio, så følger distribusjonen til containeren.</p>
   </div>

@@ -240,15 +240,16 @@
     <p class="eyebrow">简化安装</p>
     <h2>前提条件少，四个步骤</h2>
     <p class="intro">起点：一台标准的 Windows 11。检查脚本只显示缺少什么，不做任何更改；安装程序会处理可以无人值守安装的部分，并校验每个下载的安装程序的签名。</p>
-    <ul class="req"><li>Windows 11 专业版/企业版/教育版 24H2 及以上 (x64)</li><li>16 GB 内存 (建议 32 GB)，SSD 可用空间约 80 GB</li><li>Docker Engine 或 Docker Desktop (Windows 容器)</li><li>SQL Server 2019/2022/2025 Developer</li><li>已执行 <code>az login</code> 的 Azure CLI (可访问 LCS)</li><li>Visual Studio 2022 + 已部署程序包的 UDE</li><li>Entra ID 应用注册 (<code>config.json</code>)</li></ul>
+    <ul class="req"><li>Windows 11 专业版/企业版/教育版 24H2 及以上 (x64)</li><li>16 GB 内存 (建议 32 GB)，SSD 可用空间约 120 GB</li><li>Docker Engine 或 Docker Desktop (Windows 容器)</li><li>SQL Server 2019/2022/2025 Developer</li><li>已执行 <code>az login</code> 的 Azure CLI (可访问 LCS)</li><li>Visual Studio 2022 + 已部署程序包的 UDE</li><li>Entra ID 应用注册 (<code>config.json</code>)</li></ul>
     <div class="steps">
-      <div class="step"><div><h3>检查缺少什么</h3><p>无需管理员权限，不做任何更改。</p><pre>.\Test-D365FoPrerequisites.ps1</pre></div></div>
-      <div class="step"><div><h3>安装前提条件</h3><p>以管理员身份运行。<code>-PlanOnly</code> 会先显示计划；如提示重启，请重启后再次运行。</p><pre>.\Install-D365FoPrerequisites.ps1 -InstallSqlServer -AcceptLicenses</pre></div></div>
-      <div class="step"><div><h3>创建实例</h3><p>不指定 <code>-Version</code> 时使用当前 UDE 的版本。每个步骤都会编号显示并给出耗时。</p><pre>.\New-D365FoInstance.ps1 -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
+      <div class="step"><div><h3>检查缺少什么</h3><p>无需管理员权限，不做任何更改。</p><pre>Install-Module D365FinOps.DevOnDocker -Scope CurrentUser
+Test-D365FoPrerequisites</pre></div></div>
+      <div class="step"><div><h3>安装前提条件</h3><p>以管理员身份运行。<code>-PlanOnly</code> 会先显示计划；如提示重启，请重启后再次运行。</p><pre>Install-D365FoPrerequisites -InstallSqlServer -AcceptLicenses</pre></div></div>
+      <div class="step"><div><h3>创建实例</h3><p>不指定 <code>-Version</code> 时使用当前 UDE 的版本。每个步骤都会编号显示并给出耗时。</p><pre>New-D365FoInstance -CustomModels &lt;Module1&gt;,&lt;Module2&gt;</pre></div></div>
       <div class="step"><div><h3>在浏览器中打开</h3><p>每个主机名一次：在 hosts 中添加条目 (管理员)，并信任证书 (你自己的用户)。</p><pre><span class="c"># 以管理员身份，仅一次</span>
 Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 d365finance.ondocker.local"
 <span class="c"># 以你自己的用户身份</span>
-.\tools\Register-D365FoTls.ps1 -Hostname d365finance.ondocker.local</pre></div></div>
+Register-D365FoTls -Hostname d365finance.ondocker.local</pre></div></div>
     </div>
     <p style="margin-top:28px">然后安装 <b>D365 FinOps on Docker Tools</b> 扩展 (每个<a href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">发布版本</a>中的 <code>.vsix</code>)：在 Visual Studio 中构建后，会接着部署到容器。</p>
   </div>

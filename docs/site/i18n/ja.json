@@ -151,7 +151,7 @@
   "inst.eyebrow": "シンプルなインストール",
   "inst.h2": "少ない前提条件、4 つのステップ",
   "inst.intro": "出発点は標準的な Windows 11 です。検証スクリプトは何も変更せずに不足しているものを表示し、インストーラーは無人でインストールできるものを処理し、ダウンロードした各インストーラーの署名を検証します。",
-  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2 以降 (x64)</li><li>RAM 16 GB (32 GB 推奨)、空き容量約 80 GB の SSD</li><li>Docker Engine または Docker Desktop (Windows コンテナー)</li><li>SQL Server 2019/2022/2025 Developer</li><li><code>az login</code> 済みの Azure CLI (LCS へのアクセス)</li><li>Visual Studio 2022 + パッケージを展開済みの UDE</li><li>Entra ID のアプリ登録 (<code>config.json</code>)</li>",
+  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2 以降 (x64)</li><li>RAM 16 GB (32 GB 推奨)、空き容量約 120 GB の SSD</li><li>Docker Engine または Docker Desktop (Windows コンテナー)</li><li>SQL Server 2019/2022/2025 Developer</li><li><code>az login</code> 済みの Azure CLI (LCS へのアクセス)</li><li>Visual Studio 2022 + パッケージを展開済みの UDE</li><li>Entra ID のアプリ登録 (<code>config.json</code>)</li>",
   "inst.s1h": "不足しているものを確認",
   "inst.s1p": "管理者権限不要で、何も変更しません。",
   "inst.s2h": "前提条件をインストール",

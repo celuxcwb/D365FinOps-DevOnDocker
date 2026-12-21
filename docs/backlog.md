@@ -8,8 +8,8 @@ Open work on the helper (scripts and PowerShell module). The Visual Studio exten
 1. **Release v0.4.1-alpha.** The `v0.4.0-alpha` tag went to the extension (0.8.0). Release the resume
    checkpoints and the `D365FinOps.DevOnDocker` module 0.4.1 (version follows the release) with the scripts zip,
    the `.nupkg` and `SHA256SUMS.txt`.
-2. **Publish the module to the PowerShell Gallery,** so `Install-Module D365FinOps.DevOnDocker` works as with
-   d365fo.tools. Needs the maintainer's API key; a published version is public and can only be unlisted.
+2. **PowerShell Gallery: done** (0.4.1, 2026-12-21). `Install-Module D365FinOps.DevOnDocker` installs it; each
+   new version is published by the maintainer with their own API key and can only be unlisted, never replaced.
 
 ## Validation still missing
 
@@ -20,8 +20,8 @@ Open work on the helper (scripts and PowerShell module). The Visual Studio exten
    reused, so a clean machine is still needed.
 4. **Resume paths not exercised yet:** dropping a database copy that stopped midway, resuming with custom models,
    and a container that never becomes healthy.
-5. **Real installs:** `Install-D365FoVsExtension` downloading and installing a release, and `Install-Module` from
-   the Gallery.
+5. **Real installs:** `Install-D365FoVsExtension` downloading and installing a release (needs the repository to be
+   public). `Install-Module` from the Gallery is verified.
 
 ## User experience
 

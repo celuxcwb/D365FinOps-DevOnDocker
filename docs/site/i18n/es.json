@@ -151,7 +151,7 @@
   "inst.eyebrow": "Instalación simplificada",
   "inst.h2": "Pocos requisitos, cuatro pasos",
   "inst.intro": "Punto de partida: un Windows 11 estándar. El validador muestra lo que falta sin cambiar nada; el instalador resuelve lo que se puede instalar de forma desatendida y verifica la firma de cada instalador que descarga.",
-  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB de RAM (32 GB recomendados), SSD con ~80 GB libres</li><li>Docker Engine o Docker Desktop (contenedores Windows)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI con <code>az login</code> (acceso a LCS)</li><li>Visual Studio 2022 + UDE con sus paquetes desplegados</li><li>Un registro de aplicación en Entra ID (<code>config.json</code>)</li>",
+  "inst.req": "<li>Windows 11 Pro/Enterprise/Education 24H2+ (x64)</li><li>16 GB de RAM (32 GB recomendados), SSD con ~120 GB libres</li><li>Docker Engine o Docker Desktop (contenedores Windows)</li><li>SQL Server 2019/2022/2025 Developer</li><li>Azure CLI con <code>az login</code> (acceso a LCS)</li><li>Visual Studio 2022 + UDE con sus paquetes desplegados</li><li>Un registro de aplicación en Entra ID (<code>config.json</code>)</li>",
   "inst.s1h": "Comprueba lo que falta",
   "inst.s1p": "Sin elevación, no cambia nada.",
   "inst.s2h": "Instala los requisitos",

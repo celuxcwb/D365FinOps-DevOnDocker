@@ -151,7 +151,7 @@
   "inst.eyebrow": "简化安装",
   "inst.h2": "前提条件少，四个步骤",
   "inst.intro": "起点：一台标准的 Windows 11。检查脚本只显示缺少什么，不做任何更改；安装程序会处理可以无人值守安装的部分，并校验每个下载的安装程序的签名。",
-  "inst.req": "<li>Windows 11 专业版/企业版/教育版 24H2 及以上 (x64)</li><li>16 GB 内存 (建议 32 GB)，SSD 可用空间约 80 GB</li><li>Docker Engine 或 Docker Desktop (Windows 容器)</li><li>SQL Server 2019/2022/2025 Developer</li><li>已执行 <code>az login</code> 的 Azure CLI (可访问 LCS)</li><li>Visual Studio 2022 + 已部署程序包的 UDE</li><li>Entra ID 应用注册 (<code>config.json</code>)</li>",
+  "inst.req": "<li>Windows 11 专业版/企业版/教育版 24H2 及以上 (x64)</li><li>16 GB 内存 (建议 32 GB)，SSD 可用空间约 120 GB</li><li>Docker Engine 或 Docker Desktop (Windows 容器)</li><li>SQL Server 2019/2022/2025 Developer</li><li>已执行 <code>az login</code> 的 Azure CLI (可访问 LCS)</li><li>Visual Studio 2022 + 已部署程序包的 UDE</li><li>Entra ID 应用注册 (<code>config.json</code>)</li>",
   "inst.s1h": "检查缺少什么",
   "inst.s1p": "无需管理员权限，不做任何更改。",
   "inst.s2h": "安装前提条件",
