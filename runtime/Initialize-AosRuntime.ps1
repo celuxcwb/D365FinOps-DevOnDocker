@@ -190,16 +190,18 @@ if ($sourceWebRoot -ne $webRoot -and -not (Test-Path -LiteralPath (Join-Path $we
 }
 
 # Custom models publish web resources (AxResource) the way the installer does for standard modules:
-# <Module>\<Model>\AxResource\ResourceContent\<Type>\* -> WebRoot\Resources\<Type>\*. Each file is a
-# symbolic link to the mounted package, so a rebuild is visible without copying. Links from the previous
-# start are removed first, so a model taken out of models\active leaves nothing behind.
+# <Module>\<Model>\AxResource\ResourceContent\<Type>\* -> WebRoot\Resources\<Type>\*. Each file is
+# copied, not linked: WebRoot is a bind mount, so IIS resolves a symbolic link on the host, where the
+# container path of the package does not exist (404, Win32 error 2). The files published at the previous
+# start (the manifest) are removed first, so a model taken out of models\active leaves nothing behind.
+# The Visual Studio extension republishes the same way, with the same manifest, after each deploy.
 $customPackages = 'C:\AOSService\LocalModelPackages'
 $webResourceRoot = Join-Path $webRoot 'Resources'
 $resourceLinkManifest = 'C:\D365Logs\custom-resource-links.txt'
 if (Test-Path -LiteralPath $resourceLinkManifest) {
     foreach ($old in Get-Content -LiteralPath $resourceLinkManifest) {
-        $item = Get-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
-        if ($item -and $item.LinkType -eq 'SymbolicLink') { Remove-Item -LiteralPath $old -Force }
+        # Get-Item -Force also finds a broken symbolic link left by an older version.
+        if ($old -and (Get-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $old -Force }
     }
     Remove-Item -LiteralPath $resourceLinkManifest -Force
 }
@@ -209,13 +211,12 @@ if (Test-Path -LiteralPath $customPackages) {
             ForEach-Object { Join-Path $_.FullName 'AxResource\ResourceContent' } | Where-Object { Test-Path -LiteralPath $_ }) {
         Get-ChildItem -LiteralPath $content -File -Recurse | ForEach-Object {
             $targetPath = Join-Path $webResourceRoot $_.FullName.Substring($content.Length).TrimStart('\')
-            $existing = Get-Item -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue
-            if ($existing -and $existing.LinkType -ne 'SymbolicLink') {
+            if (Get-Item -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue) {
                 Write-Warning "Custom resource not published, a standard file has the same name: $targetPath"
                 return
             }
             New-Item -ItemType Directory -Path (Split-Path -Parent $targetPath) -Force | Out-Null
-            New-Item -ItemType SymbolicLink -Path $targetPath -Target $_.FullName -Force | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $targetPath -Force
             $linkedResourcePaths.Add($targetPath)
         }
     }

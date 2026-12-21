@@ -16,6 +16,22 @@ namespace D365FinOpsOnDockerTools.Deployment;
 internal static class PackageLayout
 {
     public static readonly string[] RuntimeFolders = { "bin", "Descriptor", "Resources", "XppMetadata", "Reports", "AdditionalFiles" };
+
+    /// <summary>
+    /// Web resources (AxResource) of a model: &lt;Package&gt;\&lt;Model&gt;\AxResource\ResourceContent\&lt;Type&gt;\*.
+    /// They are not in the runtime folders; the AOS serves them from WebRoot\Resources, where the
+    /// container publishes them (see <see cref="ContainerScripts.PublishCustomResources"/>).
+    /// </summary>
+    public const string ResourceContent = @"AxResource\ResourceContent";
+
+    /// <summary>Model folders of a package that carry web resources.</summary>
+    public static IEnumerable<string> ModelsWithResources(string packageFolder) =>
+        Directory.Exists(packageFolder)
+            ? Directory.GetDirectories(packageFolder)
+                .Select(Path.GetFileName)
+                .Where(name => !RuntimeFolders.Contains(name, StringComparer.OrdinalIgnoreCase))
+                .Where(name => Directory.Exists(Path.Combine(packageFolder, name, ResourceContent)))
+            : Enumerable.Empty<string>();
 }
 
 /// <summary>
@@ -165,6 +181,10 @@ internal sealed class ModelDeploymentService
                 log("Linked new package(s): " + string.Join(", ", missing) + ". New tables or fields need a database sync.");
             }
 
+            // Web resources are served from WebRoot\Resources, not from the package: publish them
+            // again, so new, renamed or removed resources take effect without a container restart.
+            await PublishResourcesAsync(instance, log, cancellationToken).ConfigureAwait(false);
+
             // 6. Start and wait for the AOS to answer.
             if (await StartAndWaitAsync(instance, log, cancellationToken).ConfigureAwait(false))
             {
@@ -232,9 +252,34 @@ internal sealed class ModelDeploymentService
                 log($"  {name}: could not restore: {ex.Message}");
             }
         }
+        await PublishResourcesAsync(instance, log, CancellationToken.None).ConfigureAwait(false);
         log(await StartAndWaitAsync(instance, log, CancellationToken.None).ConfigureAwait(false)
             ? "Rollback finished; the AOS is healthy with the previous build."
             : "Rollback finished, but the AOS is still not healthy. Check the container logs.");
+    }
+
+    /// <summary>
+    /// Publishes the custom packages' web resources into the container's WebRoot. A failure is reported
+    /// but does not fail the deploy: the compiled build works, only its pages, scripts and images are missing.
+    /// </summary>
+    public async Task<bool> PublishResourcesAsync(DockerInstance instance, Action<string> log, CancellationToken cancellationToken)
+    {
+        var result = await _docker.ExecPowerShellAsync(instance.ContainerName, ContainerScripts.PublishCustomResources, ExecTimeout, cancellationToken).ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            log("Warning: could not publish the web resources (AxResource): " + result.Describe());
+            return false;
+        }
+        var published = "0";
+        foreach (var line in result.StandardOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split(new[] { '|' }, 2);
+            if (parts.Length != 2) continue;
+            if (parts[0] == "published") published = parts[1];
+            else if (parts[0] == "skipped") log("Warning: web resource not published, a standard file has the same name: " + parts[1]);
+        }
+        log($"Published {published} web resource(s) (AxResource).");
+        return true;
     }
 
     private async Task<bool> StartAndWaitAsync(DockerInstance instance, Action<string> log, CancellationToken cancellationToken)
@@ -464,10 +509,30 @@ internal sealed class ModelDeploymentService
                 }
             }
 
-            // Drop anything that is not a runtime folder (for example from an older layout).
+            // Web resources live in the model folders, next to the sources; only their content is
+            // staged, never the model's XML sources.
+            var models = PackageLayout.ModelsWithResources(package.SourcePath).ToList();
+            foreach (var model in models)
+            {
+                var error = await Robocopy.MirrorAsync(
+                    Path.Combine(package.SourcePath, model, PackageLayout.ResourceContent),
+                    Path.Combine(target, model, PackageLayout.ResourceContent),
+                    cancellationToken).ConfigureAwait(false);
+                if (error != null) return error;
+            }
+
+            // Drop anything else (for example from an older layout, or a model whose resources were removed).
             foreach (var extra in Directory.GetDirectories(target))
-                if (!PackageLayout.RuntimeFolders.Contains(Path.GetFileName(extra), StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileName(extra);
+                if (!PackageLayout.RuntimeFolders.Contains(name, StringComparer.OrdinalIgnoreCase) &&
+                    !models.Contains(name, StringComparer.OrdinalIgnoreCase))
                     Directory.Delete(extra, true);
+            }
+            foreach (var model in models)
+                foreach (var extra in Directory.GetDirectories(Path.Combine(target, model)))
+                    if (!string.Equals(Path.GetFileName(extra), "AxResource", StringComparison.OrdinalIgnoreCase))
+                        Directory.Delete(extra, true);
         }
         return null;
     }

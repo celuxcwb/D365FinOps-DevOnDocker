@@ -102,6 +102,47 @@ foreach ($name in @(" + List(packages) + @")) {
 ";
 
     /// <summary>
+    /// Publishes the web resources (AxResource) of the custom packages into WebRoot\Resources, the same
+    /// way as the helper's runtime\Initialize-AosRuntime.ps1 at container start, and with the same link
+    /// manifest, so the two take over each other's links:
+    /// &lt;Package&gt;\&lt;Model&gt;\AxResource\ResourceContent\&lt;Type&gt;\* -> WebRoot\Resources\&lt;Type&gt;\*.
+    /// The files are copied, not linked: WebRoot is a bind mount, so IIS resolves a symbolic link on the
+    /// host, where the container path of the package does not exist (404, Win32 error 2). The files of
+    /// the previous publication (the manifest) are removed first, so a resource or package taken away
+    /// leaves nothing behind; any other existing file, a standard one, is never replaced. Prints
+    /// "published|N" and one "skipped|path" per clash.
+    /// </summary>
+    public const string PublishCustomResources = @"
+$ErrorActionPreference = 'Stop'
+$webRoot = if ($env:D365_WEB_ROOT) { $env:D365_WEB_ROOT } else { 'C:\AOSService\WebRoot' }
+$customPackages = '" + ContainerLayout.ModelPackagesRoot + @"'
+$webResourceRoot = Join-Path $webRoot 'Resources'
+$manifest = 'C:\D365Logs\custom-resource-links.txt'
+if (Test-Path -LiteralPath $manifest) {
+    foreach ($old in Get-Content -LiteralPath $manifest) {
+        # Get-Item -Force also finds a broken symbolic link left by an older version.
+        if ($old -and (Get-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $old -Force }
+    }
+    Remove-Item -LiteralPath $manifest -Force
+}
+$published = [Collections.Generic.List[string]]::new()
+if (Test-Path -LiteralPath $customPackages) {
+    foreach ($content in Get-ChildItem -LiteralPath $customPackages -Directory | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory } |
+            ForEach-Object { Join-Path $_.FullName '" + PackageLayout.ResourceContent + @"' } | Where-Object { Test-Path -LiteralPath $_ }) {
+        foreach ($file in Get-ChildItem -LiteralPath $content -File -Recurse) {
+            $target = Join-Path $webResourceRoot $file.FullName.Substring($content.Length).TrimStart('\')
+            if (Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue) { ""skipped|$target""; continue }
+            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+            $published.Add($target)
+        }
+    }
+}
+$published | Set-Content -LiteralPath $manifest -Encoding UTF8
+""published|$($published.Count)""
+";
+
+    /// <summary>
     /// Runs SyncEngine.exe of the container's PackagesLocalDirectory against the instance database, like the
     /// helper's runtime\Invoke-SyncEngineInsideContainer.ps1: only an isolated D365Exp_* database, with the
     /// login the container already holds. No list: fullall. A list file (one name per line): partiallist,

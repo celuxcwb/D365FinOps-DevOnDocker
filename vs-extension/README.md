@@ -86,10 +86,10 @@ With `D365_PACKAGES_SOURCE` the instance needs no hard-link snapshot of the Pack
    - the instance database exists;
    - the container is running with the `models\active` mount;
    - no custom package exists as a real folder in the instance PackagesLocalDirectory.
-2. **Stage:** the runtime folders (`bin`, `Descriptor`, `Resources`, `XppMetadata`, `Reports`, `AdditionalFiles`) are mirrored into `models\staging`. Only changed files are copied, and the staged assembly must still match the record. Model sources stay on the host.
+2. **Stage:** the runtime folders (`bin`, `Descriptor`, `Resources`, `XppMetadata`, `Reports`, `AdditionalFiles`) are mirrored into `models\staging`, plus each model's web resources (`<Model>\AxResource\ResourceContent`). Only changed files are copied, and the staged assembly must still match the record. Model sources stay on the host.
 3. **Stop:** only the `AOSService` app pool and the `DynamicsAxBatch` service are stopped, and the deploy waits until the worker process releases the files.
 4. **Swap:** `active\<package>` is renamed to `previous\<package>`, and `staging\<package>` to `active\<package>`. No file is copied while the AOS is stopped; writing thousands of files into the bind-mounted folder took over an hour in testing.
-5. **Link:** packages added since the container started are linked into PackagesLocalDirectory.
+5. **Link:** packages added since the container started are linked into PackagesLocalDirectory, and the web resources of every custom package are published again into `WebRoot\Resources` (copied, since IIS cannot follow a link out of the bind-mounted WebRoot; the same manifest as the helper's initializer), so a new, renamed or removed resource takes effect without a container restart. A rollback publishes them again for the restored build.
 6. **Start:** the pool and Batch are started, and the deploy waits for the helper's health check.
 7. **Rollback:** on failure, the folders are renamed back and the AOS is restarted.
 
