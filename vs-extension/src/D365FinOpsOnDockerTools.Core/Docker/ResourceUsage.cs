@@ -87,11 +87,13 @@ foreach ($p in Get-Process) {
         // SQL Server on this machine (the container's database lives there).
         var sql = Process.GetProcessesByName("sqlservr");
         if (sql.Length == 0) snapshot.Notes.Add("SQL Server is not running on this machine.");
+        var services = sql.Length > 0 ? SqlServices() : new Dictionary<int, string>();
         foreach (var process in sql)
         {
             using (process)
             {
-                var line = new MemoryLine { Name = "SQL Server", Where = $"sqlservr (pid {process.Id}) on this machine", Note = "keeps data in memory up to its 'max server memory'" };
+                var where = services.TryGetValue(process.Id, out var service) ? $"{service} (pid {process.Id})" : $"sqlservr (pid {process.Id})";
+                var line = new MemoryLine { Name = "SQL Server (this PC)", Where = where, Note = "grows up to its 'max server memory'" };
                 try { line.InUseBytes = process.WorkingSet64; line.CommittedBytes = process.PrivateMemorySize64; }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { line.Note = "not readable: " + ex.Message; }
                 snapshot.Lines.Add(line);
@@ -106,6 +108,24 @@ foreach ($p in Get-Process) {
         }
         snapshot.TakenAt = DateTime.Now;
         return snapshot;
+    }
+
+    /// <summary>Process id to SQL Server service name (MSSQLSERVER, MSSQL$NAME), so several instances can be told apart.</summary>
+    private static Dictionary<int, string> SqlServices()
+    {
+        var services = new Dictionary<int, string>();
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher("SELECT Name, ProcessId FROM Win32_Service WHERE Name LIKE 'MSSQL%' AND State = 'Running'");
+            foreach (var service in searcher.Get())
+                using (service)
+                    services[Convert.ToInt32(service["ProcessId"])] = (string)service["Name"];
+        }
+        catch (Exception ex) when (ex is System.Management.ManagementException || ex is UnauthorizedAccessException || ex is System.Runtime.InteropServices.COMException)
+        {
+            // Names are a nicety; the process id still identifies the instance.
+        }
+        return services;
     }
 
     private static MemoryLine Sum(string name, string where, IReadOnlyCollection<(string Kind, string Name, long InUse, long Committed)> processes, string whenNone) =>

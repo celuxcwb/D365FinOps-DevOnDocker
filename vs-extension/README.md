@@ -4,6 +4,26 @@ Visual Studio 2022 extension for the D365FO container helper. Build in Visual St
 
 The extension and the helper share one contract. The helper **creates** instances (image, runtime, database, certificates, Entra). The extension **reads** them and publishes builds into them. It never creates, renames or reconfigures containers or databases.
 
+## Screenshots
+
+Finance and Operations running in the container, at `https://d365finance.ondocker.local`:
+
+![Finance and Operations dashboard served by the container](../docs/site/img/gallery/d365fo-dashboard.jpg)
+
+The D365 Docker panel in Visual Studio:
+
+![D365 Docker panel with the target container and the packages it runs](../docs/site/img/gallery/vs-panel.png)
+
+| Extensions > Dynamics 365 > Docker | The tray menu |
+| --- | --- |
+| ![Docker menu of the extension in Visual Studio](../docs/site/img/gallery/vs-menu.png) | ![Tray menu with the container, its versions and the operations](../docs/site/img/gallery/tray-menu.png) |
+
+Resource usage, read only when the window opens:
+
+![Memory of the container, AOS, Batch and SQL Server](../docs/site/img/gallery/tray-resource-usage.png)
+
+The same pictures are on the [project site](https://celuxcwb.github.io/D365FinOps-DevOnDocker/#screenshots).
+
 ## How it works
 
 1. **Build** a D365 project in Visual Studio, or models with *Extensions > Dynamics 365 > Build models* (no solution needed). The extension notes which packages the build compiled and with which UDE (the one picked in *Extensions > Dynamics 365 > Configure metadata*). *Build models* compiles in a long-lived `xppcAgent` process and raises no build event, so the extension watches the `BuildModelResult.log` it writes in each package: once the UDE's compiler has been idle for about 20 seconds after the last new one (so several packages make one deploy), each package whose log reports `Errors: 0` and whose assembly was written since its previous log is recorded. A package with errors is not, nor a run while a compiler of another platform was working.

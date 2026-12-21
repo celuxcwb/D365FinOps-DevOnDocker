@@ -147,3 +147,12 @@ footer img{height:40px}
 .grp-sub{color:#93a5c8;font-size:.88rem;margin:0 0 14px}
 ul.plain{margin:8px 0 0;padding-left:20px;color:var(--muted)}
 ul.plain li{margin:4px 0}
+
+/* Screenshot gallery (extension section) */
+.gallery-title{margin:40px 0 4px;font-size:1.25rem}
+.gallery{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:16px}
+.shot{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column}
+.shot.wide{grid-column:1/-1}
+.shot a{display:flex;align-items:center;justify-content:center;flex:1}
+.shot img{max-width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 1px 4px rgba(15,27,51,.12)}
+.shot figcaption{color:var(--muted);font-size:.9rem;margin-top:10px}

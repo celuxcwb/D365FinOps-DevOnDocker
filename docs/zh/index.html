@@ -227,6 +227,14 @@
       <div class="card accent"><div class="ico env"></div><h3>在 Visual Studio 中创建环境</h3><p><i>Create environment</i> 会按 UDE 的确切版本填写 <code>New-D365FoInstance</code>。<i>Start</i> 会启动 SQL Server、Docker 和容器，并等待 AOS 响应。</p></div>
       <div class="card accent"><div class="ico docker"></div><h3>托盘图标</h3><p>关闭 Visual Studio 也能管理容器：在通知区域启动、停止、重启、部署、同步和查看日志，并用状态点显示状态。Visual Studio 与托盘绝不会同时执行两个操作。</p></div>
     </div>
+    <h3 class="gallery-title" id="screenshots">截图</h3>
+    <div class="gallery">
+      <figure class="shot wide"><a href="../site/img/gallery/d365fo-dashboard.jpg"><img loading="lazy" src="../site/img/gallery/d365fo-dashboard.jpg" width="1568" height="704" alt="在容器中运行的 Finance and Operations（https://d365finance.ondocker.local），仪表板上显示项目横幅。"></a><figcaption>在容器中运行的 Finance and Operations（https://d365finance.ondocker.local），仪表板上显示项目横幅。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/vs-panel.png"><img loading="lazy" src="../site/img/gallery/vs-panel.png" width="900" height="306" alt="Visual Studio 中的 D365 Docker 面板：生成的去向、容器状态、每个自定义包的最新生成以及容器是否在运行它。"></a><figcaption>Visual Studio 中的 D365 Docker 面板：生成的去向、容器状态、每个自定义包的最新生成以及容器是否在运行它。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/vs-menu.png"><img loading="lazy" src="../site/img/gallery/vs-menu.png" width="808" height="968" alt="Extensions > Dynamics 365 > Docker：启动和停止、部署、数据库同步、浏览器、日志、托盘图标和资源使用，紧挨着 Microsoft 自己的 Dynamics 365 菜单。"></a><figcaption>Extensions > Dynamics 365 > Docker：启动和停止、部署、数据库同步、浏览器、日志、托盘图标和资源使用，紧挨着 Microsoft 自己的 Dynamics 365 菜单。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/tray-menu.png"><img loading="lazy" src="../site/img/gallery/tray-menu.png" width="541" height="418" alt="托盘菜单：当前 UDE 的容器、其版本和地址，以及关闭 Visual Studio 时也能使用的操作。"></a><figcaption>托盘菜单：当前 UDE 的容器、其版本和地址，以及关闭 Visual Studio 时也能使用的操作。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/tray-resource-usage.png"><img loading="lazy" src="../site/img/gallery/tray-resource-usage.png" width="998" height="415" alt="资源使用：容器、AOS、Batch 和 SQL Server 的内存，仅在打开窗口时读取。"></a><figcaption>资源使用：容器、AOS、Batch 和 SQL Server 的内存，仅在打开窗口时读取。</figcaption></figure>
+    </div>
     <p class="highlight">使用 <code>.\Install-D365FoVsExtension.ps1</code> 安装：它会从 releases 下载最新的 <code>.vsix</code> 并校验 SHA-256；也可以自己打开 <code>.vsix</code>。需要带有 Dynamics 365 F&amp;O 工具（UDE）的 Visual Studio 2022 或 2026。设置位于 <i>Tools &gt; Options &gt; D365 FinOps on Docker</i>。</p>
     <div class="btns" style="margin-top:22px">
       <a class="btn primary" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">下载扩展</a>

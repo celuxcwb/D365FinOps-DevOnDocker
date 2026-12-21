@@ -227,6 +227,14 @@
       <div class="card accent"><div class="ico env"></div><h3>Visual Studio から環境を作成</h3><p><i>Create environment</i> は UDE と同じバージョンで <code>New-D365FoInstance</code> を準備します。<i>Start</i> は SQL Server、Docker、コンテナーを起動し、AOS が応答するまで待ちます。</p></div>
       <div class="card accent"><div class="ico docker"></div><h3>タスク トレイ アイコン</h3><p>Visual Studio を閉じたままコンテナーを操作できます。通知領域から開始、停止、再起動、デプロイ、同期、ログを利用でき、状態はドットで表示されます。Visual Studio とトレイが同時に 2 つの操作を実行することはありません。</p></div>
     </div>
+    <h3 class="gallery-title" id="screenshots">スクリーンショット</h3>
+    <div class="gallery">
+      <figure class="shot wide"><a href="../site/img/gallery/d365fo-dashboard.jpg"><img loading="lazy" src="../site/img/gallery/d365fo-dashboard.jpg" width="1568" height="704" alt="コンテナーで動作する Finance and Operations（https://d365finance.ondocker.local）。ダッシュボードにプロジェクトのバナーを表示。"></a><figcaption>コンテナーで動作する Finance and Operations（https://d365finance.ondocker.local）。ダッシュボードにプロジェクトのバナーを表示。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/vs-panel.png"><img loading="lazy" src="../site/img/gallery/vs-panel.png" width="900" height="306" alt="Visual Studio の D365 Docker パネル：ビルドの送り先、コンテナーの状態、各カスタム パッケージの最新ビルドと、それがコンテナーで動作しているか。"></a><figcaption>Visual Studio の D365 Docker パネル：ビルドの送り先、コンテナーの状態、各カスタム パッケージの最新ビルドと、それがコンテナーで動作しているか。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/vs-menu.png"><img loading="lazy" src="../site/img/gallery/vs-menu.png" width="808" height="968" alt="Extensions > Dynamics 365 > Docker：開始と停止、デプロイ、データベース同期、ブラウザー、ログ、トレイ アイコン、リソース使用量。Microsoft の Dynamics 365 メニューのすぐ隣にあります。"></a><figcaption>Extensions > Dynamics 365 > Docker：開始と停止、デプロイ、データベース同期、ブラウザー、ログ、トレイ アイコン、リソース使用量。Microsoft の Dynamics 365 メニューのすぐ隣にあります。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/tray-menu.png"><img loading="lazy" src="../site/img/gallery/tray-menu.png" width="541" height="418" alt="トレイのメニュー：現在の UDE のコンテナー、そのバージョンとアドレス、Visual Studio を閉じていても使える操作。"></a><figcaption>トレイのメニュー：現在の UDE のコンテナー、そのバージョンとアドレス、Visual Studio を閉じていても使える操作。</figcaption></figure>
+      <figure class="shot wide"><a href="../site/img/gallery/tray-resource-usage.png"><img loading="lazy" src="../site/img/gallery/tray-resource-usage.png" width="998" height="415" alt="リソース使用量：コンテナー、AOS、Batch、SQL Server のメモリ。ウィンドウを開いたときだけ読み取ります。"></a><figcaption>リソース使用量：コンテナー、AOS、Batch、SQL Server のメモリ。ウィンドウを開いたときだけ読み取ります。</figcaption></figure>
+    </div>
     <p class="highlight"><code>.\Install-D365FoVsExtension.ps1</code> でインストールできます。最新の <code>.vsix</code> をリリースからダウンロードし、SHA-256 を確認します。<code>.vsix</code> を直接開いてもかまいません。Dynamics 365 F&amp;O ツール（UDE）を含む Visual Studio 2022 または 2026 が必要です。設定は <i>Tools &gt; Options &gt; D365 FinOps on Docker</i> にあります。</p>
     <div class="btns" style="margin-top:22px">
       <a class="btn primary" href="https://github.com/celuxcwb/D365FinOps-DevOnDocker/releases">拡張機能をダウンロード</a>

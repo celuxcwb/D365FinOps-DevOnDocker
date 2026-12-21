@@ -30,8 +30,8 @@ internal sealed class ResourceUsageForm : Form
         Padding = new Padding(12);
         Font = SystemFonts.MessageBoxFont;
 
-        _list.Columns.Add("What", Ui.S(140));
-        _list.Columns.Add("Process", Ui.S(190));
+        _list.Columns.Add("What", Ui.S(150));
+        _list.Columns.Add("Process", Ui.S(180));
         _list.Columns.Add("In use", Ui.S(80), HorizontalAlignment.Right);
         _list.Columns.Add("Committed", Ui.S(85), HorizontalAlignment.Right);
         _list.Columns.Add("", Ui.S(245));
@@ -79,6 +79,7 @@ internal sealed class ResourceUsageForm : Form
         _header.Text = (snapshot.Instance.Length > 0 ? snapshot.Instance + "  ·  " : string.Empty) + $"read at {snapshot.TakenAt:HH:mm:ss}";
         foreach (var line in snapshot.Lines)
             _list.Items.Add(new ListViewItem(new[] { line.Name, line.Where, ResourceUsage.Format(line.InUseBytes), ResourceUsage.Format(line.CommittedBytes), line.Note }));
+        _list.Columns[_list.Columns.Count - 1].Width = -2; // the notes take the rest of the width
         var footer = "In use: physical memory now (working set). Committed: memory the process holds (private bytes).";
         if (snapshot.HostTotalBytes > 0)
             footer += $"\nThis machine: {ResourceUsage.Format(snapshot.HostAvailableBytes)} free of {ResourceUsage.Format(snapshot.HostTotalBytes)}.";
