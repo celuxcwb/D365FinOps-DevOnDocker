@@ -17,7 +17,7 @@
   "hero.btnGithub": "在 GitHub 上查看",
   "hero.btnReleases": "发布版本与 VS 扩展",
   "hero.pill1": "日常开发 100% 本地完成",
-  "hero.pill2": "每个客户一个容器 + 数据库",
+  "hero.pill2": "每个环境一个容器 + 本地数据库",
   "hero.pill3": "AOS 约 4 分钟就绪",
   "hero.pill4": "二进制文件直接取自 Microsoft 官方仓库",
   "goals.eyebrow": "目标",

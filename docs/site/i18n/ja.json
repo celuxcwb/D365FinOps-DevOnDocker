@@ -17,7 +17,7 @@
   "hero.btnGithub": "GitHub で見る",
   "hero.btnReleases": "リリースと VS 拡張機能",
   "hero.pill1": "日々の開発を 100% ローカルで",
-  "hero.pill2": "顧客ごとにコンテナー + データベース",
+  "hero.pill2": "環境ごとにコンテナー + ローカル データベース",
   "hero.pill3": "AOS は約 4 分で起動",
   "hero.pill4": "バイナリは Microsoft の公式リポジトリから直接取得",
   "goals.eyebrow": "目的",

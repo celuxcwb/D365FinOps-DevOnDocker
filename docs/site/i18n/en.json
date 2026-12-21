@@ -17,7 +17,7 @@
   "hero.btnGithub": "View on GitHub",
   "hero.btnReleases": "Releases and VS extension",
   "hero.pill1": "100% local day-to-day development",
-  "hero.pill2": "One container + database per customer",
+  "hero.pill2": "One container + local database per environment",
   "hero.pill3": "AOS ready in ~4 min",
   "hero.pill4": "Binaries obtained directly from Microsoft's official repositories",
   "goals.eyebrow": "Goals",
