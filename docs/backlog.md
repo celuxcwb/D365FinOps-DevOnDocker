@@ -5,9 +5,9 @@ Open work on the helper (scripts and PowerShell module). The Visual Studio exten
 
 ## Next release
 
-1. **Release v0.4.0-alpha.** v0.3.0-alpha shipped the extension only. Tag the resume checkpoints and the
-   `D365FinOps.DevOnDocker` module, bump the module to 0.4.0 so its version follows the release, and attach the
-   scripts zip, the `.nupkg` and `SHA256SUMS.txt`.
+1. **Release v0.4.1-alpha.** The `v0.4.0-alpha` tag went to the extension (0.8.0). Release the resume
+   checkpoints and the `D365FinOps.DevOnDocker` module 0.4.1 (version follows the release) with the scripts zip,
+   the `.nupkg` and `SHA256SUMS.txt`.
 2. **Publish the module to the PowerShell Gallery,** so `Install-Module D365FinOps.DevOnDocker` works as with
    d365fo.tools. Needs the maintainer's API key; a published version is public and can only be unlisted.
 
@@ -15,6 +15,9 @@ Open work on the helper (scripts and PowerShell module). The Visual Studio exten
 
 3. **Clean machine run:** Windows 11 with no optional features, from `Test-D365FoPrerequisites` to the first
    healthy instance.
+   Done on this machine with an empty `D365FO_ROOT` (2026-12-20): official empty database, version cache from
+   LCS (264 MB of 5.94 GB), new secrets and a full sync, healthy in 66 min. Base image and host prerequisites were
+   reused, so a clean machine is still needed.
 4. **Resume paths not exercised yet:** dropping a database copy that stopped midway, resuming with custom models,
    and a container that never becomes healthy.
 5. **Real installs:** `Install-D365FoVsExtension` downloading and installing a release, and `Install-Module` from

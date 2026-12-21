@@ -1,6 +1,6 @@
 @{
     RootModule           = 'D365FinOps.DevOnDocker.psm1'
-    ModuleVersion        = '0.4.0'
+    ModuleVersion        = '0.4.1'
     GUID                 = '31897359-c7b2-4545-9854-fe78efeb9c25'
     Author               = 'celuxcwb'
     CompanyName          = 'D365FinOps-DevOnDocker contributors'
